@@ -1,0 +1,14 @@
+# IDE & Hệ thống
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+
+# Biến môi trường & Secrets
+.env
+.env.local
+.env.*.local
+!.env.example
+
+# Logs & dữ liệu tạm ở thư mục gốc
+*.log

@@ -1,0 +1,105 @@
+services:
+  fitgear-db:
+    image: mariadb:10.11
+    container_name: fitgear-db
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: ${DB_NAME}
+      MYSQL_USER: ${DB_USER}
+      MYSQL_PASSWORD: ${DB_PASSWORD}
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD}
+    volumes:
+      - fitgear_db_data:/var/lib/mysql
+    networks:
+      - npm_proxy_network
+
+  fitgear-wp:
+    image: wordpress:php8.3-apache
+    container_name: fitgear-wp
+    restart: unless-stopped
+    depends_on:
+      - fitgear-db
+    environment:
+      WORDPRESS_DB_HOST: fitgear-db:3306
+      WORDPRESS_DB_NAME: ${DB_NAME}
+      WORDPRESS_DB_USER: ${DB_USER}
+      WORDPRESS_DB_PASSWORD: ${DB_PASSWORD}
+      FRONTEND_URL: ${FRONTEND_URL}
+      WORDPRESS_CONFIG_EXTRA: |
+        define('WP_MEMORY_LIMIT', '512M');
+        define('GRAPHQL_JWT_AUTH_SECRET_KEY', '${SYNC_SECRET_TOKEN}');
+    volumes:
+      - ./docker/wordpress/uploads.ini:/usr/local/etc/php/conf.d/uploads.ini
+      - ./fitgear-cms/wp-content/themes:/var/www/html/wp-content/themes
+      - ./fitgear-cms/wp-content/plugins:/var/www/html/wp-content/plugins
+      - ./fitgear-cms/wp-content/uploads:/var/www/html/wp-content/uploads
+    networks:
+      - npm_proxy_network
+
+  fitgear-manage:
+    build:
+      context: ./fitgear-manage
+      dockerfile: Dockerfile
+    container_name: fitgear-manage
+    restart: unless-stopped
+    depends_on:
+      - fitgear-wp
+    environment:
+      PORT: ${SERVER_PORT:-4000}
+      CORS_ORIGIN: ${FRONTEND_URL}
+      SYNC_SECRET_TOKEN: ${SYNC_SECRET_TOKEN}
+      WP_GRAPHQL_URL: http://fitgear-wp/graphql
+      WP_BASE_URL: http://fitgear-wp
+      WP_GRAPHQL_TOKEN: ${WP_GRAPHQL_TOKEN}
+      WP_GRAPHQL_USERNAME: ${WP_GRAPHQL_USERNAME}
+      WP_GRAPHQL_PASSWORD: ${WP_GRAPHQL_PASSWORD}
+      WP_APP_PASSWORD: ${WP_APP_PASSWORD}
+      LEGACY_BASE_URL: ${LEGACY_BASE_URL}
+      LEGACY_LOGIN_URL: ${LEGACY_LOGIN_URL}
+      LEGACY_USERNAME: ${LEGACY_USERNAME}
+      LEGACY_PASSWORD: ${LEGACY_PASSWORD}
+      LEGACY_GET_PRODUCT_ENDPOINT: ${LEGACY_GET_PRODUCT_ENDPOINT}
+      LEGACY_GET_SIZE_ENDPOINT: ${LEGACY_GET_SIZE_ENDPOINT}
+      LEGACY_GET_COLOR_ENDPOINT: ${LEGACY_GET_COLOR_ENDPOINT}
+      LEGACY_GET_PRODUCT_FILE_ENDPOINT: ${LEGACY_GET_PRODUCT_FILE_ENDPOINT}
+      LEGACY_PRODUCT_CATEGORIES_ENDPOINT: ${LEGACY_PRODUCT_CATEGORIES_ENDPOINT}
+      LEGACY_PRODUCT_BRANDS_ENDPOINT: ${LEGACY_PRODUCT_BRANDS_ENDPOINT}
+      LEGACY_NEW_CATEGORIES_ENDPOINT: ${LEGACY_NEW_CATEGORIES_ENDPOINT}
+      LEGACY_NEWS_ENDPOINT: ${LEGACY_NEWS_ENDPOINT}
+      LEGACY_PAGE_ROWS: ${LEGACY_PAGE_ROWS}
+      WP_PAGE_SIZE: ${WP_PAGE_SIZE}
+      VARIATION_CONCURRENCY: ${VARIATION_CONCURRENCY}
+      VARIATION_DELAY_MS: ${VARIATION_DELAY_MS}
+      PUSH_DELAY_MS: ${PUSH_DELAY_MS}
+      MAX_RETRY_ATTEMPTS: ${MAX_RETRY_ATTEMPTS}
+      RETRY_BASE_DELAY_MS: ${RETRY_BASE_DELAY_MS}
+    volumes:
+      - ./fitgear-manage/cache:/app/cache
+      - ./fitgear-manage/checkpoints:/app/checkpoints
+      - ./fitgear-manage/data:/app/data
+      - ./fitgear-manage/logs:/app/logs
+    networks:
+      - npm_proxy_network
+
+  fitgear-app:
+    build:
+      context: ./fitgear-app
+      dockerfile: Dockerfile
+    container_name: fitgear-app
+    restart: unless-stopped
+    depends_on:
+      - fitgear-wp
+      - fitgear-manage
+    environment:
+      WP_INTERNAL_GRAPHQL_URL: http://fitgear-wp/graphql
+      NEXT_PUBLIC_WP_GRAPHQL_URL: ${CMS_URL}/graphql
+      NEXT_PUBLIC_SOCKET_URL: ${API_URL}
+    networks:
+      - npm_proxy_network
+
+volumes:
+  fitgear_db_data:
+
+networks:
+  npm_proxy_network:
+    external: true
