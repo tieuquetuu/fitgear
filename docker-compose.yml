@@ -38,6 +38,7 @@ services:
         define('WP_MAX_MEMORY_LIMIT', '2048M');
         define('GRAPHQL_JWT_AUTH_SECRET_KEY', '${SYNC_SECRET_TOKEN}');
     volumes:
+      - fitgear_wp_data:/var/www/html
       - ./docker/wordpress/uploads.ini:/usr/local/etc/php/conf.d/uploads.ini:ro
       - ./backend/wp-content/themes/custom-theme:/var/www/html/wp-content/themes/custom-theme
       - ./backend/wp-content/plugins/custom-plugin:/var/www/html/wp-content/plugins/custom-plugin
@@ -47,71 +48,74 @@ services:
         aliases:
           - fitgearshopcms.local
 
-  fitgear-manage:
-    build:
-      context: ./server
-      dockerfile: Dockerfile
-    container_name: fitgear-manage
-    restart: unless-stopped
-    depends_on:
-      - fitgear-wp
-    environment:
-      TZ: Asia/Ho_Chi_Minh
-      PORT: ${SERVER_PORT:-4000}
-      CORS_ORIGIN: ${FRONTEND_URL}
-      SYNC_SECRET_TOKEN: ${SYNC_SECRET_TOKEN}
-      WP_GRAPHQL_URL: http://fitgearshopcms.local/graphql
-      WP_BASE_URL: http://fitgearshopcms.local
-      WP_GRAPHQL_TOKEN: ${WP_GRAPHQL_TOKEN}
-      WP_GRAPHQL_USERNAME: ${WP_GRAPHQL_USERNAME}
-      WP_GRAPHQL_PASSWORD: ${WP_GRAPHQL_PASSWORD}
-      WP_APP_PASSWORD: ${WP_APP_PASSWORD}
-      LEGACY_BASE_URL: ${LEGACY_BASE_URL}
-      LEGACY_LOGIN_URL: ${LEGACY_LOGIN_URL}
-      LEGACY_USERNAME: ${LEGACY_USERNAME}
-      LEGACY_PASSWORD: ${LEGACY_PASSWORD}
-      LEGACY_GET_PRODUCT_ENDPOINT: ${LEGACY_GET_PRODUCT_ENDPOINT}
-      LEGACY_GET_SIZE_ENDPOINT: ${LEGACY_GET_SIZE_ENDPOINT}
-      LEGACY_GET_COLOR_ENDPOINT: ${LEGACY_GET_COLOR_ENDPOINT}
-      LEGACY_GET_PRODUCT_FILE_ENDPOINT: ${LEGACY_GET_PRODUCT_FILE_ENDPOINT}
-      LEGACY_PRODUCT_CATEGORIES_ENDPOINT: ${LEGACY_PRODUCT_CATEGORIES_ENDPOINT}
-      LEGACY_PRODUCT_BRANDS_ENDPOINT: ${LEGACY_PRODUCT_BRANDS_ENDPOINT}
-      LEGACY_NEW_CATEGORIES_ENDPOINT: ${LEGACY_NEW_CATEGORIES_ENDPOINT}
-      LEGACY_NEWS_ENDPOINT: ${LEGACY_NEWS_ENDPOINT}
-      LEGACY_PAGE_ROWS: ${LEGACY_PAGE_ROWS}
-      WP_PAGE_SIZE: ${WP_PAGE_SIZE}
-      VARIATION_CONCURRENCY: ${VARIATION_CONCURRENCY}
-      VARIATION_DELAY_MS: ${VARIATION_DELAY_MS}
-      PUSH_DELAY_MS: ${PUSH_DELAY_MS}
-      MAX_RETRY_ATTEMPTS: ${MAX_RETRY_ATTEMPTS}
-      RETRY_BASE_DELAY_MS: ${RETRY_BASE_DELAY_MS}
-    volumes:
-      - ./server/cache:/app/cache
-      - ./server/checkpoints:/app/checkpoints
-      - ./server/data:/app/data
-      - ./server/logs:/app/logs
-    networks:
-      - npm_proxy_network
-
-  fitgear-app:
-    build:
-      context: ./frontend
-      dockerfile: Dockerfile
-    container_name: fitgear-app
-    restart: unless-stopped
-    depends_on:
-      - fitgear-wp
-      - fitgear-manage
-    environment:
-      TZ: Asia/Ho_Chi_Minh
-      WP_INTERNAL_GRAPHQL_URL: http://fitgearshopcms.local/graphql
-      NEXT_PUBLIC_WP_GRAPHQL_URL: ${CMS_URL}/graphql
-      NEXT_PUBLIC_SOCKET_URL: ${API_URL}
-    networks:
-      - npm_proxy_network
+#  fitgear-manage:
+#    build:
+#      context: ./server
+#      dockerfile: Dockerfile
+#    container_name: fitgear-manage
+#    restart: unless-stopped
+#    depends_on:
+#      - fitgear-wp
+#    environment:
+#      TZ: Asia/Ho_Chi_Minh
+#      PORT: ${SERVER_PORT:-4000}
+#      CORS_ORIGIN: ${FRONTEND_URL}
+#      SYNC_SECRET_TOKEN: ${SYNC_SECRET_TOKEN}
+#      WP_GRAPHQL_URL: http://fitgearshopcms.local/graphql
+#      WP_BASE_URL: http://fitgearshopcms.local
+#      WP_GRAPHQL_TOKEN: ${WP_GRAPHQL_TOKEN}
+#      WP_GRAPHQL_USERNAME: ${WP_GRAPHQL_USERNAME}
+#      WP_GRAPHQL_PASSWORD: ${WP_GRAPHQL_PASSWORD}
+#      WP_APP_PASSWORD: ${WP_APP_PASSWORD}
+#      LEGACY_BASE_URL: ${LEGACY_BASE_URL}
+#      LEGACY_LOGIN_URL: ${LEGACY_LOGIN_URL}
+#      LEGACY_USERNAME: ${LEGACY_USERNAME}
+#      LEGACY_PASSWORD: ${LEGACY_PASSWORD}
+#      LEGACY_GET_PRODUCT_ENDPOINT: ${LEGACY_GET_PRODUCT_ENDPOINT}
+#      LEGACY_GET_SIZE_ENDPOINT: ${LEGACY_GET_SIZE_ENDPOINT}
+#      LEGACY_GET_COLOR_ENDPOINT: ${LEGACY_GET_COLOR_ENDPOINT}
+#      LEGACY_GET_PRODUCT_FILE_ENDPOINT: ${LEGACY_GET_PRODUCT_FILE_ENDPOINT}
+#      LEGACY_PRODUCT_CATEGORIES_ENDPOINT: ${LEGACY_PRODUCT_CATEGORIES_ENDPOINT}
+#      LEGACY_PRODUCT_BRANDS_ENDPOINT: ${LEGACY_PRODUCT_BRANDS_ENDPOINT}
+#      LEGACY_NEW_CATEGORIES_ENDPOINT: ${LEGACY_NEW_CATEGORIES_ENDPOINT}
+#      LEGACY_NEWS_ENDPOINT: ${LEGACY_NEWS_ENDPOINT}
+#      LEGACY_PAGE_ROWS: ${LEGACY_PAGE_ROWS}
+#      WP_PAGE_SIZE: ${WP_PAGE_SIZE}
+#      VARIATION_CONCURRENCY: ${VARIATION_CONCURRENCY}
+#      VARIATION_DELAY_MS: ${VARIATION_DELAY_MS}
+#      PUSH_DELAY_MS: ${PUSH_DELAY_MS}
+#      MAX_RETRY_ATTEMPTS: ${MAX_RETRY_ATTEMPTS}
+#      RETRY_BASE_DELAY_MS: ${RETRY_BASE_DELAY_MS}
+#    volumes:
+#      - ./server/cache:/app/cache
+#      - ./server/checkpoints:/app/checkpoints
+#      - ./server/data:/app/data
+#      - ./server/logs:/app/logs
+#    networks:
+#      - npm_proxy_network
+#
+#  fitgear-app:
+#    build:
+#      context: ./frontend
+#      dockerfile: Dockerfile
+#    container_name: fitgear-app
+#    restart: unless-stopped
+#    depends_on:
+#      - fitgear-wp
+#      - fitgear-manage
+#    environment:
+#      TZ: Asia/Ho_Chi_Minh
+#      WP_INTERNAL_GRAPHQL_URL: http://fitgearshopcms.local/graphql
+#      NEXT_PUBLIC_WP_GRAPHQL_URL: ${CMS_URL}/graphql
+#      NEXT_PUBLIC_SOCKET_URL: ${API_URL}
+#    networks:
+#      - npm_proxy_network
 
 volumes:
   fitgear_db_data:
+    name: fitgear_db_data
+  fitgear_wp_data:
+    name: fitgear_wp_data
 
 networks:
   npm_proxy_network:
