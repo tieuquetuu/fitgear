@@ -68,13 +68,21 @@ server/
 
 ```text
 backend/
-├── .gitignore                # Loại trừ core WordPress, giữ lại themes/plugins custom
+├── .gitignore                                # Loại trừ core WordPress & uploads, giữ lại custom theme/plugin
 ├── README.md
-└── wp-content/               # Mount volume vào /var/www/html/wp-content trong fitgear-wp
-    ├── themes/               # Theme headless tối giản
-    ├── plugins/              # WooCommerce, WPGraphQL, WooGraphQL, ACF, CPT UI
-    └── uploads/              # Media được đồng bộ từ web cũ
+└── wp-content/
+    ├── themes/
+    │   └── custom-theme/                     # Bind-mount vào /var/www/html/wp-content/themes/custom-theme
+    │       ├── style.css
+    │       ├── index.php                     # Redirect truy cập trực tiếp về FRONTEND_URL
+    │       └── functions.php
+    ├── plugins/
+    │   └── custom-plugin/                    # Bind-mount vào /var/www/html/wp-content/plugins/custom-plugin
+    │       └── custom-plugin.php             # Khai báo CPT, ACF hooks & mở rộng WPGraphQL
+    └── uploads/                              # Bind-mount vào /var/www/html/wp-content/uploads
 ```
+
+*(Lưu ý hạ tầng: Các plugin bên thứ ba như WooCommerce, WPGraphQL, WooGraphQL, ACF, CPT UI chạy trực tiếp trong volume Linux nội bộ của container `fitgear-wp` để tối ưu tốc độ I/O trên Windows.)*
 
 ### D. Chi tiết `frontend/` (`tieuquetuu/fitgear-app`)
 
@@ -94,14 +102,14 @@ frontend/
 ## 3. Luồng Dữ liệu & Kết nối Mạng Local
 
 1. **Phân giải tên miền nội bộ (`hosts` + Docker Network Alias):**
-    * Windows `hosts` trỏ `fitgearshop.local`, `api.fitgearshop.local`, `fitgearshopcms.local` về `127.0.0.1` (qua Nginx Proxy Manager).
-    * Trong Docker network `npm_proxy_network`, container `fitgear-wp` được gán network alias `fitgearshopcms.local` để `fitgear-manage` và `fitgear-app` gọi trực tiếp `http://fitgearshopcms.local/graphql` nội bộ mà không cần đi vòng qua host Windows.
+   * Windows `hosts` trỏ `fitgearshop.local`, `api.fitgearshop.local`, `fitgearshopcms.local` về `127.0.0.1` (qua Nginx Proxy Manager).
+   * Trong Docker network `npm_proxy_network`, container `fitgear-wp` được gán network alias `fitgearshopcms.local` để `fitgear-manage` và `fitgear-app` gọi trực tiếp `http://fitgearshopcms.local/graphql` nội bộ mà không cần đi vòng qua host Windows.
 2. **Luồng Đồng bộ (`fitgear-manage` -> `fitgear-wp`):**
-    * Thực thi theo thứ tự phụ thuộc: `productCategories` -> `productBrands` -> `products` -> `newCategories` -> `news`.
-    * Giao tiếp qua `http://fitgearshopcms.local/graphql` và REST Media `http://fitgearshopcms.local/wp-json/wp/v2/media`.
+   * Thực thi theo thứ tự phụ thuộc: `productCategories` -> `productBrands` -> `products` -> `newCategories` -> `news`.
+   * Giao tiếp qua `http://fitgearshopcms.local/graphql` và REST Media `http://fitgearshopcms.local/wp-json/wp/v2/media`.
 3. **Luồng Hiển thị & Real-time (`fitgear-wp` & `fitgear-manage` <-> `fitgear-app`):**
-    * Server-side (SSR/ISR) của `fitgear-app` gọi `WP_INTERNAL_GRAPHQL_URL=http://fitgearshopcms.local/graphql`.
-    * Client-side gọi `NEXT_PUBLIC_WP_GRAPHQL_URL=http://fitgearshopcms.local/graphql` và kết nối Socket.IO tới `NEXT_PUBLIC_SOCKET_URL=http://api.fitgearshop.local`.
+   * Server-side (SSR/ISR) của `fitgear-app` gọi `WP_INTERNAL_GRAPHQL_URL=http://fitgearshopcms.local/graphql`.
+   * Client-side gọi `NEXT_PUBLIC_WP_GRAPHQL_URL=http://fitgearshopcms.local/graphql` và kết nối Socket.IO tới `NEXT_PUBLIC_SOCKET_URL=http://api.fitgearshop.local`.
 
 ## 4. Trạng thái Hiện tại & Kế hoạch Tiếp theo (Roadmap)
 
@@ -110,13 +118,14 @@ frontend/
 * [x] Thiết kế xong core sync engine trong `server` (`fitgear-manage`) với 5 modules (`productCategories`, `productBrands`, `products`, `newCategories`, `news`) theo quy trình `Fetch -> Diff -> Push`.
 * [x] Chuẩn hóa toàn bộ 4 repository sang thuật toán băm **SHA-256** và liên kết 3 submodules (`backend`, `frontend`, `server`) vào root repo `tieuquetuu/fitgear`.
 * [x] Hoàn thiện cấu hình hạ tầng gốc (`docker-compose.yml`, `docker/wordpress/uploads.ini`, `.env.example`, `.gitmodules`, `README.md`) với 3 domain local (`fitgearshop.local`, `api.fitgearshop.local`, `fitgearshopcms.local`).
+* [x] Cấu hình bind-mount riêng cho `custom-theme` và `custom-plugin` trong `backend/` và `docker-compose.yml` để tách biệt mã nguồn tùy chỉnh khỏi plugin bên thứ ba.
 
 ### Đang triển khai / Cần làm tiếp
 
 * [ ] **Tạo `Dockerfile` & bọc Express.js + Socket.IO cho `server` (`fitgear-manage`):** Mở API điều khiển sync (`POST /api/sync/:module`) và stream log tiến độ real-time qua Socket.IO.
 * [ ] **Khởi tạo source Next.js & `Dockerfile` cho `frontend` (`fitgear-app`):** Dựng Next.js App Router, cấu hình `next.config.mjs`, GraphQL client và Socket.IO client.
-* [ ] **Cài đặt WordPress & Plugins trong `backend` (`fitgear-cms`):** Khởi chạy container, cài đặt `woocommerce`, `wp-graphql`, `wp-graphql-woocommerce`, `advanced-custom-fields`, `custom-post-type-ui` và kiểm thử đồng bộ thực tế.
+* [ ] **Cài đặt WordPress & Plugins trong `backend` (`fitgear-cms`):** Khởi chạy container, kích hoạt `custom-theme` & `custom-plugin`, cài đặt `woocommerce`, `wp-graphql`, `wp-graphql-woocommerce`, `advanced-custom-fields`, `custom-post-type-ui` và kiểm thử đồng bộ thực tế.
 
 ## 5. Quy tắc Đồng bộ Ngữ cảnh với AI
 
-* Mỗi khi cập nhật code mới ở `server`, `backend` hoặc `frontend`, chạy lệnh `git diff | clip` trong thư mục tương ứng và dán vào khung chat kèm yêu cầu cập nhật mục **4. Trạng thái Hiện tại** trong file này.
+* Sau khi `git push` cả repo con lẫn repo gốc, đính kèm lại repository `tieuquetuu/fitgear` ở lượt chat tiếp theo để AI đọc bản chụp commit mới nhất cùng file `PROJECT_CONTEXT.md` này.

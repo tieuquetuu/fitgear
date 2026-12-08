@@ -38,9 +38,9 @@ services:
         define('WP_MAX_MEMORY_LIMIT', '2048M');
         define('GRAPHQL_JWT_AUTH_SECRET_KEY', '${SYNC_SECRET_TOKEN}');
     volumes:
-      - ./docker/wordpress/uploads.ini:/usr/local/etc/php/conf.d/uploads.ini
-      - ./backend/wp-content/themes:/var/www/html/wp-content/themes
-      - ./backend/wp-content/plugins:/var/www/html/wp-content/plugins
+      - ./docker/wordpress/uploads.ini:/usr/local/etc/php/conf.d/uploads.ini:ro
+      - ./backend/wp-content/themes/custom-theme:/var/www/html/wp-content/themes/custom-theme
+      - ./backend/wp-content/plugins/custom-plugin:/var/www/html/wp-content/plugins/custom-plugin
       - ./backend/wp-content/uploads:/var/www/html/wp-content/uploads
     networks:
       npm_proxy_network:
