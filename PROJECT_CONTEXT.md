@@ -1,145 +1,122 @@
 # PROJECT CONTEXT: FITGEAR E-COMMERCE & SYNC SYSTEM
 
-Tài liệu này đóng vai trò là "bộ nhớ trung tâm" lưu trữ kiến trúc, cấu trúc thư mục thực tế, luồng dữ liệu và trạng thái phát triển của dự án **Fitgear**.
+Tài liệu này đóng vai trò là "bộ nhớ trung tâm" lưu trữ kiến trúc, cấu trúc thư mục thực tế, cấu hình mạng/domain và trạng thái phát triển của dự án **Fitgear** (`tieuquetuu/fitgear`).
 
 ## 1. Tổng quan Hệ thống & Hạ tầng Docker
 
-Hệ thống vận hành theo mô hình **Headless E-Commerce** kết hợp **Sync Engine**, toàn bộ các container giao tiếp nội bộ và public qua mạng dùng chung **`npm_proxy_network`** (được điều phối bởi Nginx Proxy Manager).
+Hệ thống vận hành theo mô hình **Headless E-Commerce** kết hợp **Sync Engine**, toàn bộ container giao tiếp nội bộ và qua Nginx Proxy Manager trên mạng dùng chung **`npm_proxy_network`**.
 
-| Thành phần | Repo / Thư mục | Container Name | Công nghệ cốt lõi | Vai trò chính |
-| :--- | :--- | :--- | :--- | :--- |
-| **Backend (CMS)** | `fitgear-cms` (`backend/`) | `fitgear-wp` & `fitgear-db` | WordPress (PHP 8.3), MariaDB 10.11, WooCommerce, WPGraphQL, WooGraphQL, ACF, CPT UI | Lưu trữ dữ liệu sản phẩm, biến thể, thương hiệu, danh mục, tin tức và cung cấp GraphQL API. |
-| **Server (Sync/API)** | `fitgear-manage` (`server/`) | `fitgear-server` | Node.js, Express.js, Socket.IO, GraphQL Client | Đồng bộ dữ liệu từ hệ thống web cũ (Legacy) sang WordPress qua pipeline nhiều bước; phát tiến độ real-time. |
-| **Frontend (Web)** | `fitgear-app` (`frontend/`) | `fitgear-frontend` | Next.js (App Router, TypeScript, Tailwind CSS), Socket.IO Client | Giao diện người dùng cuối & trang quản trị/theo dõi sync, tối ưu SEO (SSR/ISR) lấy dữ liệu qua WPGraphQL/WooGraphQL. |
+| Thành phần | Repo / Thư mục | Container Name | Domain Local | Công nghệ cốt lõi | Vai trò chính |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **Backend (CMS)** | `fitgear-cms` (`backend/`) | `fitgear-wp` & `fitgear-db` | `http://fitgearshopcms.local` (alias nội bộ: `fitgearshopcms.local`) | WordPress (`latest`), MariaDB 10.11, WooCommerce, WPGraphQL, WooGraphQL, ACF, CPT UI | Lưu trữ sản phẩm, biến thể, thương hiệu, danh mục, tin tức và cung cấp GraphQL API. |
+| **Server (Sync/API)** | `fitgear-manage` (`server/`) | `fitgear-manage` | `http://api.fitgearshop.local` | Node.js, Express.js, Socket.IO, GraphQL Client | Đồng bộ dữ liệu từ web cũ (`fitgearshop.vn`) sang WordPress theo pipeline; phát tiến độ real-time. |
+| **Frontend (Web)** | `fitgear-app` (`frontend/`) | `fitgear-app` | `http://fitgearshop.local` | Next.js (App Router, TypeScript, Tailwind CSS), Socket.IO Client | Giao diện người dùng cuối & dashboard theo dõi đồng bộ, lấy dữ liệu qua WPGraphQL/WooGraphQL. |
 
 ## 2. Cấu trúc Thư mục Thực tế
 
 ### A. Tổng thể Workspace (`Desktop\www\fitgear`)
 
 ```text
-fitgear/
-├── backend/                  # Mapping từ repo tieuquetuu/fitgear-cms
-├── server/                   # Mapping từ repo tieuquetuu/fitgear-manage
-├── frontend/                 # Mapping từ repo tieuquetuu/fitgear-app
-├── docker-compose.yml        # Điều phối toàn bộ stack chung npm_proxy_network
-├── .env                      # Biến môi trường hệ thống
-└── PROJECT_CONTEXT.md        # Tài liệu ngữ cảnh dự án (file này)
+fitgear/                              # Root repo: tieuquetuu/fitgear (SHA-256)
+├── backend/                          # Git Submodule -> tieuquetuu/fitgear-cms
+├── server/                           # Git Submodule -> tieuquetuu/fitgear-manage
+├── frontend/                         # Git Submodule -> tieuquetuu/fitgear-app
+├── docker/
+│   └── wordpress/
+│       └── uploads.ini               # Cấu hình PHP (memory_limit=4096M, upload_max_filesize=2048M)
+├── docker-compose.yml                # Điều phối toàn bộ stack chung mạng npm_proxy_network
+├── .env                              # Biến môi trường hệ thống (không commit)
+├── .env.example                      # Mẫu biến môi trường
+├── .gitmodules                       # Khai báo 3 submodules (backend, frontend, server)
+├── .gitignore
+├── PROJECT_CONTEXT.md                # Tài liệu ngữ cảnh dự án (file này)
+└── README.md                         # Hướng dẫn cài đặt & vận hành
 ```
 
 ### B. Chi tiết `server/` (`tieuquetuu/fitgear-manage`)
 
-Mã nguồn hiện tại được tổ chức theo kiến trúc **Modular Pipeline** rất bài bản để xử lý ETL (Extract - Transform - Load) dữ liệu từ web cũ sang WordPress:
+Kiến trúc **Modular Pipeline** thực thi ETL (Extract - Transform - Load) từ `fitgearshop.vn` sang WordPress:
 
 ```text
 server/
-├── index.js                              # Entry point (CLI / Server khởi chạy các module đồng bộ)
+├── index.js                              # Entry point CLI điều phối 5 modules & chế độ all
 ├── package.json
 ├── .env.example
 ├── .gitignore
 ├── README.md
 └── src/
     ├── config/
-    │   └── env.js                        # Quản lý & validate biến môi trường
+    │   └── env.js                        # Nạp .env, alias module & đường dẫn cache/checkpoints/data/logs
     ├── core/
-    │   ├── cli.js                        # Xử lý tham số dòng lệnh khi chạy đồng bộ thủ công
-    │   ├── logger.js                     # Ghi log quá trình sync
-    │   ├── retry.js                      # Cơ chế thử lại (Retry) khi gọi API lỗi/timeout
-    │   └── transform.js                  # Các hàm chuẩn hóa dữ liệu dùng chung
+    │   ├── cli.js                        # Parse tham số CLI (--step, --dry-run, --mode, --id, --limit, --reset...)
+    │   ├── logger.js                     # Ghi log màu ra console & lưu file vào logs/<module>/ + logs/errors.log
+    │   ├── retry.js                      # Cơ chế thử lại khi lỗi mạng/session
+    │   └── transform.js                  # Chuẩn hóa HTML, slug, số, đọc/ghi JSON an toàn
     ├── services/
-    │   ├── legacy-http.js                # HTTP Client giao tiếp với API/Database của web cũ
-    │   ├── wp-graphql.js                 # GraphQL Client đẩy/truy vấn dữ liệu sang WordPress
-    │   └── media-sync.js                 # Tải ảnh từ web cũ và upload lên WP Media Library
-    └── modules/                          # 5 module đồng bộ độc lập theo quy trình từng bước (steps)
-        ├── newCategories/                # 1. Đồng bộ Danh mục tin tức
-        │   ├── index.js
-        │   ├── new-category-client.js
-        │   ├── new-category-mapper.js
-        │   └── steps/ (01-fetch-legacy -> 02-fetch-wp -> 03-diff -> 04-push-wp)
-        ├── news/                         # 2. Đồng bộ Bài viết / Tin tức
-        │   ├── index.js
-        │   ├── news-client.js
-        │   ├── news-mapper.js
-        │   └── steps/ (01-fetch-legacy -> 02-fetch-wp -> 03-diff -> 04-push-wp)
-        ├── productBrands/                # 3. Đồng bộ Thương hiệu sản phẩm (Taxonomy/CPT)
-        │   ├── index.js
-        │   ├── product-brand-client.js
-        │   ├── product-brand-mapper.js
-        │   └── steps/ (01-fetch-legacy -> 02-fetch-wp -> 03-diff -> 04-push-wp)
-        ├── productCategories/            # 4. Đồng bộ Danh mục sản phẩm WooCommerce
-        │   ├── index.js
-        │   ├── product-category-client.js
-        │   ├── product-category-mapper.js
-        │   └── steps/ (01-fetch-legacy -> 02-fetch-wp -> 03-diff -> 04-push-wp)
-        └── products/                     # 5. Đồng bộ Sản phẩm & Biến thể (Variations)
-            ├── index.js
-            ├── product-client.js
-            ├── product-mapper.js
-            └── steps/
-                ├── 01-fetch-legacy.js
-                ├── 02-enrich-variations.js # Bổ sung dữ liệu biến thể sản phẩm từ web cũ
-                ├── 03-fetch-wp.js
-                ├── 04-diff.js              # So sánh thay đổi (giá, tồn kho, thuộc tính)
-                └── 05-push-wp.js           # Cập nhật/Tạo mới lên WooCommerce qua GraphQL/REST
+    │   ├── legacy-http.js                # Quản lý session cookie & gọi API POST phân trang từ web cũ
+    │   ├── wp-graphql.js                 # Xác thực JWT/App Password, gọi WPGraphQL & lookup taxonomy
+    │   └── media-sync.js                 # Tải ảnh nội dung từ web cũ -> upload lên WP Media Library (/wp/v2/media)
+    └── modules/                          # 5 module đồng bộ độc lập theo từng bước (steps)
+        ├── productCategories/            # 1. Danh mục sản phẩm (01-fetch-legacy -> 02-fetch-wp -> 03-diff -> 04-push-wp)
+        ├── productBrands/                # 2. Thương hiệu sản phẩm (01-fetch-legacy -> 02-fetch-wp -> 03-diff -> 04-push-wp)
+        ├── products/                     # 3. Sản phẩm & biến thể (01-fetch-legacy -> 02-enrich-variations -> 03-fetch-wp -> 04-diff -> 05-push-wp)
+        ├── newCategories/                # 4. Danh mục tin tức (01-fetch-legacy -> 02-fetch-wp -> 03-diff -> 04-push-wp)
+        └── news/                         # 5. Bài viết / tin tức (01-fetch-legacy -> 02-fetch-wp -> 03-diff -> 04-push-wp)
 ```
 
 ### C. Chi tiết `backend/` (`tieuquetuu/fitgear-cms`)
 
-Hiện tại repo mới khởi tạo khung cơ bản:
-
 ```text
 backend/
-├── .gitignore                # Đã cấu hình loại trừ core WordPress, giữ lại themes/plugins custom
+├── .gitignore                # Loại trừ core WordPress, giữ lại themes/plugins custom
 ├── README.md
-└── wp-content/               # (Sẽ mount volume khi chạy Docker)
+└── wp-content/               # Mount volume vào /var/www/html/wp-content trong fitgear-wp
     ├── themes/               # Theme headless tối giản
     ├── plugins/              # WooCommerce, WPGraphQL, WooGraphQL, ACF, CPT UI
-    └── uploads/              # Thư mục chứa media được media-sync.js đẩy sang
+    └── uploads/              # Media được đồng bộ từ web cũ
 ```
 
 ### D. Chi tiết `frontend/` (`tieuquetuu/fitgear-app`)
 
-Hiện tại repo mới khởi tạo khung cơ bản:
-
 ```text
 frontend/
-├── .gitignore                # Đã cấu hình loại trừ node_modules, .next, file build & env
+├── .gitignore                # Loại trừ node_modules, .next, file build & .env
 ├── README.md
 └── (Dự kiến khởi tạo Next.js App Router)
     ├── Dockerfile            # Build image Next.js chế độ standalone
-    ├── next.config.mjs       # Cấu hình domain ảnh từ fitgear-wp / cms.fitgear.vn
+    ├── next.config.mjs       # Khai báo images.remotePatterns cho fitgearshopcms.local
     └── src/
         ├── app/              # Pages & API Route Handlers (/api/revalidate)
         ├── lib/              # GraphQL client (WPGraphQL/WooGraphQL) & Socket.IO client
         └── components/       # UI Components
 ```
 
-## 3. Luồng Dữ liệu & Kết nối Giữa Các Repo
+## 3. Luồng Dữ liệu & Kết nối Mạng Local
 
-1. **Luồng Đồng bộ (`fitgear-manage` -> `fitgear-cms`):**
-   * Tuân theo thứ tự phụ thuộc khóa ngoại:
-     1. `productBrands` & `productCategories`
-     2. `products` (`01-fetch-legacy` -> `02-enrich-variations` -> `03-fetch-wp` -> `04-diff` -> `05-push-wp` kết hợp `media-sync.js` & `wp-graphql.js`)
-     3. `newCategories` -> `news`
-2. **Luồng Giao tiếp Real-time (`fitgear-manage` <-> `fitgear-app`):**
-   * `fitgear-app` gửi lệnh kích hoạt đồng bộ tới Express API trên `fitgear-server` và lắng nghe tiến độ từng bước qua Socket.IO (`npm_proxy_network` / `api.fitgear.vn`).
-3. **Luồng Hiển thị Dữ liệu (`fitgear-cms` -> `fitgear-app`):**
-   * Server-side (SSR/ISR) của `fitgear-app` gọi trực tiếp nội bộ qua `http://fitgear-wp/graphql`.
-   * Client-side gọi qua domain public `https://cms.fitgear.vn/graphql`.
+1. **Phân giải tên miền nội bộ (`hosts` + Docker Network Alias):**
+    * Windows `hosts` trỏ `fitgearshop.local`, `api.fitgearshop.local`, `fitgearshopcms.local` về `127.0.0.1` (qua Nginx Proxy Manager).
+    * Trong Docker network `npm_proxy_network`, container `fitgear-wp` được gán network alias `fitgearshopcms.local` để `fitgear-manage` và `fitgear-app` gọi trực tiếp `http://fitgearshopcms.local/graphql` nội bộ mà không cần đi vòng qua host Windows.
+2. **Luồng Đồng bộ (`fitgear-manage` -> `fitgear-wp`):**
+    * Thực thi theo thứ tự phụ thuộc: `productCategories` -> `productBrands` -> `products` -> `newCategories` -> `news`.
+    * Giao tiếp qua `http://fitgearshopcms.local/graphql` và REST Media `http://fitgearshopcms.local/wp-json/wp/v2/media`.
+3. **Luồng Hiển thị & Real-time (`fitgear-wp` & `fitgear-manage` <-> `fitgear-app`):**
+    * Server-side (SSR/ISR) của `fitgear-app` gọi `WP_INTERNAL_GRAPHQL_URL=http://fitgearshopcms.local/graphql`.
+    * Client-side gọi `NEXT_PUBLIC_WP_GRAPHQL_URL=http://fitgearshopcms.local/graphql` và kết nối Socket.IO tới `NEXT_PUBLIC_SOCKET_URL=http://api.fitgearshop.local`.
 
 ## 4. Trạng thái Hiện tại & Kế hoạch Tiếp theo (Roadmap)
 
 ### Đã hoàn thành
 
-* [x] Thiết kế xong core sync engine trong `fitgear-manage` với đầy đủ 5 modules (`newCategories`, `news`, `productBrands`, `productCategories`, `products`) theo cơ chế `Fetch -> Diff -> Push` và `Retry`.
-* [x] Khởi tạo đầy đủ 3 repository trên GitHub: `fitgear-cms` (Backend), `fitgear-manage` (Server) và `fitgear-app` (Frontend).
+* [x] Thiết kế xong core sync engine trong `server` (`fitgear-manage`) với 5 modules (`productCategories`, `productBrands`, `products`, `newCategories`, `news`) theo quy trình `Fetch -> Diff -> Push`.
+* [x] Chuẩn hóa toàn bộ 4 repository sang thuật toán băm **SHA-256** và liên kết 3 submodules (`backend`, `frontend`, `server`) vào root repo `tieuquetuu/fitgear`.
+* [x] Hoàn thiện cấu hình hạ tầng gốc (`docker-compose.yml`, `docker/wordpress/uploads.ini`, `.env.example`, `.gitmodules`, `README.md`) với 3 domain local (`fitgearshop.local`, `api.fitgearshop.local`, `fitgearshopcms.local`).
 
 ### Đang triển khai / Cần làm tiếp
 
-* [ ] **Dockerize toàn bộ hệ thống:** Tạo `Dockerfile` cho `server` (`fitgear-manage`), `Dockerfile` cho `frontend` (`fitgear-app`) và `docker-compose.yml` ở thư mục gốc để chạy `fitgear-wp`, `fitgear-db`, `fitgear-server`, `fitgear-frontend` trên cùng mạng `npm_proxy_network`.
-* [ ] **Tích hợp Express.js & Socket.IO vào `fitgear-manage`:** Bọc các module CLI hiện tại trong `src/modules/*` thành các API endpoint (`POST /api/sync/:module`) và phát sự kiện tiến độ (`logger.js` -> `io.emit`) qua Socket.IO.
-* [ ] **Thiết lập WordPress (`fitgear-cms`):** Cài đặt các plugin (`woocommerce`, `wp-graphql`, `wp-graphql-woocommerce`, `advanced-custom-fields`, `custom-post-type-ui`) và cấu hình schema khớp với `wp-graphql.js` trong `server`.
-* [ ] **Khởi tạo source Next.js trong `fitgear-app`:** Dựng dự án Next.js App Router, cấu hình GraphQL client, Socket.IO client và giao diện thương mại điện tử.
+* [ ] **Tạo `Dockerfile` & bọc Express.js + Socket.IO cho `server` (`fitgear-manage`):** Mở API điều khiển sync (`POST /api/sync/:module`) và stream log tiến độ real-time qua Socket.IO.
+* [ ] **Khởi tạo source Next.js & `Dockerfile` cho `frontend` (`fitgear-app`):** Dựng Next.js App Router, cấu hình `next.config.mjs`, GraphQL client và Socket.IO client.
+* [ ] **Cài đặt WordPress & Plugins trong `backend` (`fitgear-cms`):** Khởi chạy container, cài đặt `woocommerce`, `wp-graphql`, `wp-graphql-woocommerce`, `advanced-custom-fields`, `custom-post-type-ui` và kiểm thử đồng bộ thực tế.
 
 ## 5. Quy tắc Đồng bộ Ngữ cảnh với AI
 
-* Mỗi khi cập nhật code mới ở `server` (`fitgear-manage`), `backend` (`fitgear-cms`) hoặc `frontend` (`fitgear-app`), chạy lệnh `git diff | clip` (hoặc gửi file đã sửa) kèm yêu cầu cập nhật mục **4. Trạng thái Hiện tại** trong file này.
+* Mỗi khi cập nhật code mới ở `server`, `backend` hoặc `frontend`, chạy lệnh `git diff | clip` trong thư mục tương ứng và dán vào khung chat kèm yêu cầu cập nhật mục **4. Trạng thái Hiện tại** trong file này.

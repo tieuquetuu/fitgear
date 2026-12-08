@@ -4,52 +4,64 @@ services:
     container_name: fitgear-db
     restart: unless-stopped
     environment:
+      TZ: Asia/Ho_Chi_Minh
       MYSQL_DATABASE: ${DB_NAME}
       MYSQL_USER: ${DB_USER}
       MYSQL_PASSWORD: ${DB_PASSWORD}
       MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD}
     volumes:
       - fitgear_db_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
     networks:
       - npm_proxy_network
 
   fitgear-wp:
-    image: wordpress:php8.3-apache
+    image: wordpress:latest
     container_name: fitgear-wp
     restart: unless-stopped
     depends_on:
-      - fitgear-db
+      fitgear-db:
+        condition: service_healthy
     environment:
+      TZ: Asia/Ho_Chi_Minh
       WORDPRESS_DB_HOST: fitgear-db:3306
       WORDPRESS_DB_NAME: ${DB_NAME}
       WORDPRESS_DB_USER: ${DB_USER}
       WORDPRESS_DB_PASSWORD: ${DB_PASSWORD}
       FRONTEND_URL: ${FRONTEND_URL}
       WORDPRESS_CONFIG_EXTRA: |
-        define('WP_MEMORY_LIMIT', '512M');
+        define('WP_MEMORY_LIMIT', '1024M');
+        define('WP_MAX_MEMORY_LIMIT', '2048M');
         define('GRAPHQL_JWT_AUTH_SECRET_KEY', '${SYNC_SECRET_TOKEN}');
     volumes:
       - ./docker/wordpress/uploads.ini:/usr/local/etc/php/conf.d/uploads.ini
-      - ./fitgear-cms/wp-content/themes:/var/www/html/wp-content/themes
-      - ./fitgear-cms/wp-content/plugins:/var/www/html/wp-content/plugins
-      - ./fitgear-cms/wp-content/uploads:/var/www/html/wp-content/uploads
+      - ./backend/wp-content/themes:/var/www/html/wp-content/themes
+      - ./backend/wp-content/plugins:/var/www/html/wp-content/plugins
+      - ./backend/wp-content/uploads:/var/www/html/wp-content/uploads
     networks:
-      - npm_proxy_network
+      npm_proxy_network:
+        aliases:
+          - fitgearshopcms.local
 
   fitgear-manage:
     build:
-      context: ./fitgear-manage
+      context: ./server
       dockerfile: Dockerfile
     container_name: fitgear-manage
     restart: unless-stopped
     depends_on:
       - fitgear-wp
     environment:
+      TZ: Asia/Ho_Chi_Minh
       PORT: ${SERVER_PORT:-4000}
       CORS_ORIGIN: ${FRONTEND_URL}
       SYNC_SECRET_TOKEN: ${SYNC_SECRET_TOKEN}
-      WP_GRAPHQL_URL: http://fitgear-wp/graphql
-      WP_BASE_URL: http://fitgear-wp
+      WP_GRAPHQL_URL: http://fitgearshopcms.local/graphql
+      WP_BASE_URL: http://fitgearshopcms.local
       WP_GRAPHQL_TOKEN: ${WP_GRAPHQL_TOKEN}
       WP_GRAPHQL_USERNAME: ${WP_GRAPHQL_USERNAME}
       WP_GRAPHQL_PASSWORD: ${WP_GRAPHQL_PASSWORD}
@@ -74,16 +86,16 @@ services:
       MAX_RETRY_ATTEMPTS: ${MAX_RETRY_ATTEMPTS}
       RETRY_BASE_DELAY_MS: ${RETRY_BASE_DELAY_MS}
     volumes:
-      - ./fitgear-manage/cache:/app/cache
-      - ./fitgear-manage/checkpoints:/app/checkpoints
-      - ./fitgear-manage/data:/app/data
-      - ./fitgear-manage/logs:/app/logs
+      - ./server/cache:/app/cache
+      - ./server/checkpoints:/app/checkpoints
+      - ./server/data:/app/data
+      - ./server/logs:/app/logs
     networks:
       - npm_proxy_network
 
   fitgear-app:
     build:
-      context: ./fitgear-app
+      context: ./frontend
       dockerfile: Dockerfile
     container_name: fitgear-app
     restart: unless-stopped
@@ -91,7 +103,8 @@ services:
       - fitgear-wp
       - fitgear-manage
     environment:
-      WP_INTERNAL_GRAPHQL_URL: http://fitgear-wp/graphql
+      TZ: Asia/Ho_Chi_Minh
+      WP_INTERNAL_GRAPHQL_URL: http://fitgearshopcms.local/graphql
       NEXT_PUBLIC_WP_GRAPHQL_URL: ${CMS_URL}/graphql
       NEXT_PUBLIC_SOCKET_URL: ${API_URL}
     networks:
