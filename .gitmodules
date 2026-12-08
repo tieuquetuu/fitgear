@@ -1,0 +1,9 @@
+[submodule "backend"]
+	path = backend
+	url = https://github.com/tieuquetuu/fitgear-cms.git
+[submodule "frontend"]
+	path = frontend
+	url = https://github.com/tieuquetuu/fitgear-app.git
+[submodule "server"]
+	path = server
+	url = https://github.com/tieuquetuu/fitgear-manage.git
