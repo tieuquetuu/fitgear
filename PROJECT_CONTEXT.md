@@ -92,14 +92,19 @@ backend/
         └── custom-theme/                                   # Theme tối giản phục vụ kiến trúc Headless CMS
 ```
 
-### Kiến trúc Plugin mở rộng WPGraphQL (`backend/wp-content/plugins/custom-plugin`)
-- **Chuẩn môi trường & Cấu trúc:** Yêu cầu **PHP >= 8.3** (`declare(strict_types=1)`, typed class constants), tự động nạp lớp theo chuẩn PSR-4 (`Fitgear\Cms\` → `src/`).
-   - `config/`: Lưu trữ tệp export cấu hình `acf-fields.json` và `cpt.json` (`tuki_item`).
-   - `src/Support/`: Chứa `InputSanitizer` (chuẩn hóa Radio nhị phân `"0"`/`"1"`, URL, chuỗi, mảng) và `TermGraphqlHelper` (fallback resolver `wp_termmeta`, bộ lọc `meta_query`, tra cứu `term_id` theo ID hệ thống cũ).
-   - `src/GraphQL/ProductBrand/`: Hoàn thiện đầy đủ 3 phần mở rộng cho `product_brand`:
-      1. `BrandMutationExtension`: Hỗ trợ `fitgearLegacyProductBrandMeta` (`info`, `google`) trong `createProductBrand` / `updateProductBrand` và fallback resolver trên `ProductBrand`.
-      2. `BrandWhereExtension`: Hỗ trợ lọc `productBrands(where: { fitgearLegacyProductBrandMeta })` (`search`, `name`, `nameLike`, `parent`, `slug`, `include`, `exclude`).
-      3. `BrandIdTypeExtension`: Bổ sung `ProductBrandIdType.LEGACY_BRAND_ID` để truy vấn đơn `productBrand(id: "...", idType: LEGACY_BRAND_ID)` theo `fg_info_id`.
+### Kiến trúc Backend CMS & Plugin mở rộng WPGraphQL (`backend/wp-content/plugins/custom-plugin`)
+- **Chuẩn kỹ thuật:** PHP `>= 8.3` (`declare(strict_types=1)`, typed class constants), tự động nạp lớp theo chuẩn PSR-4 (`Fitgear\Cms\` → `src/`).
+- **Cấu hình lưu trữ (`config/`):**
+   - `acf-fields.json`: Định nghĩa 4 nhóm trường ACF gồm `Fitgear Legacy Product Brand Meta` (`product_brand`), `Fitgear Legacy Product Category Meta` (`product_cat`), `Fitgear Legacy Product Meta` (`product`) và `Fitgear Tuki Item Meta` (`tuki_item`).
+   - `cpt.json`: Định nghĩa Custom Post Type `tuki_item` (Mã hàng kho Tuki).
+- **Lớp tiện ích dùng chung (`src/Support/`):**
+   - `InputSanitizer`: Chuẩn hóa các trường Radio nhị phân về `"0"` / `"1"`, kiểm tra định dạng URL, làm sạch chuỗi văn bản và mảng điều kiện lọc.
+   - `TermGraphqlHelper`: Cung cấp fallback resolver đọc trực tiếp từ `wp_termmeta` (khắc phục lỗi trả về `null` của `wp-graphql-acf` trên taxonomy), xây dựng `meta_query` chuẩn và tra cứu `term_id` theo ID hệ thống cũ.
+- **Các module GraphQL đã hoàn thiện (`src/GraphQL/`):**
+   1. `ProductBrand/` (`BrandMutationExtension`, `BrandWhereExtension`, `BrandIdTypeExtension`): Hỗ trợ đầy đủ mutation, bộ lọc `where` và `ProductBrandIdType.LEGACY_BRAND_ID` cho `fitgearLegacyProductBrandMeta`.
+   2. `ProductCategory/` (`CategoryMutationExtension`, `CategoryWhereExtension`, `CategoryIdTypeExtension`): Hỗ trợ đầy đủ mutation, bộ lọc `where` (bao gồm `type`, `published`, `home`, `isSale`) và `ProductCategoryIdType.LEGACY_CATEGORY_ID` cho `fitgear9yMnTm4NSzvG9rrwjM2ec8xZgh1cafXH8`.
+- **Lộ trình mở rộng tiếp theo:** Triển khai các extension WPGraphQL cho `fitgearLegacyProductMeta` (`product`) và `fitgearTukiItemMeta` (`tuki_item`).
+
 
 ### D. Chi tiết `frontend/` (`tieuquetuu/fitgear-app`)
 
