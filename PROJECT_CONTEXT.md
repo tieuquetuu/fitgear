@@ -94,6 +94,10 @@ backend/
 - **Quy ước dữ liệu Radio nhị phân:** Toàn bộ trường radio trạng thái (`published`, `isSale`) thống nhất dùng chuỗi `"0"` (Ẩn / Không) và `"1"` (Hiện / Có) xuyên suốt từ pipeline đồng bộ tới WPGraphQL và ACF (`acf-fields.json`).
 - **Cơ chế lưu & đọc:** Dữ liệu được lưu theo từng sub-field key của `group_6b0b8a2609179` xuống `wp_termmeta`, kết hợp filter `graphql_resolve_field` làm tầng dự phòng đọc trực tiếp từ `term_meta` khi resolver mặc định của `wp-graphql-acf` trả về `null` trên `ProductBrand`.
 
+### Truy vấn & Lọc Thương hiệu theo ACF Meta (`productBrands` — `backend`)
+- Query `productBrands(where: { fitgearLegacyProductBrandMeta: ... })` được xử lý tại `wp-content/plugins/custom-plugin/includes/graphql-product-brand-where.php` thông qua filter `graphql_term_object_connection_query_args`.
+- Toàn bộ tham số lọc (`search`, `name`, `nameLike`, `parent`, `slug`, `include`, `exclude`) được ánh xạ trực tiếp sang `WP_Term_Query` `meta_query` trên các khóa `fg_info_name`, `fg_info_parent`, `fg_info_key` và `fg_info_id`.
+
 
 ### D. Chi tiết `frontend/` (`tieuquetuu/fitgear-app`)
 
