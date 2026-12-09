@@ -83,25 +83,14 @@ backend/
     └── uploads/                              # Bind-mount vào /var/www/html/wp-content/uploads
 ```
 
-### Quản lý Schema & Custom Fields (`backend`)
-- Toàn bộ cấu hình trường dữ liệu mở rộng (ACF Field Groups) được lưu trữ tập trung tại `backend/wp-content/plugins/custom-plugin/acf-fields.json` và expose qua WPGraphQL (ví dụ: nhóm `Fitgear Legacy Product Brand Meta` với field `thongTin`).
-- Mọi thay đổi về cấu trúc meta field phục vụ đồng bộ dữ liệu từ `fitgear-manage` (modules `products`, `productBrands`, `productCategories`, `newCategories`, `news`) phải được export cập nhật vào `acf-fields.json` và commit đồng thời ở cả submodule `backend` lẫn repo gốc `fitgear`.
-
-*(Lưu ý hạ tầng: Các plugin bên thứ ba như WooCommerce, WPGraphQL, WooGraphQL, ACF, CPT UI chạy trực tiếp trong volume Linux nội bộ của container `fitgear-wp` để tối ưu tốc độ I/O trên Windows.)*
-
-### Đồng bộ Metadata Thương hiệu (`product_brand` — `backend`)
-- **Endpoint & Mutation:** `createProductBrand` và `updateProductBrand` hỗ trợ truyền trực tiếp nhóm ACF `fitgearLegacyProductBrandMeta` (`info` và `google`) trong một request duy nhất.
-- **Quy ước dữ liệu Radio nhị phân:** Toàn bộ trường radio trạng thái (`published`, `isSale`) thống nhất dùng chuỗi `"0"` (Ẩn / Không) và `"1"` (Hiện / Có) xuyên suốt từ pipeline đồng bộ tới WPGraphQL và ACF (`acf-fields.json`).
-- **Cơ chế lưu & đọc:** Dữ liệu được lưu theo từng sub-field key của `group_6b0b8a2609179` xuống `wp_termmeta`, kết hợp filter `graphql_resolve_field` làm tầng dự phòng đọc trực tiếp từ `term_meta` khi resolver mặc định của `wp-graphql-acf` trả về `null` trên `ProductBrand`.
-
-### Truy vấn & Lọc Thương hiệu theo ACF Meta (`productBrands` — `backend`)
-- Query `productBrands(where: { fitgearLegacyProductBrandMeta: ... })` được xử lý tại `wp-content/plugins/custom-plugin/includes/graphql-product-brand-where.php` thông qua filter `graphql_term_object_connection_query_args`.
-- Toàn bộ tham số lọc (`search`, `name`, `nameLike`, `parent`, `slug`, `include`, `exclude`) được ánh xạ trực tiếp sang `WP_Term_Query` `meta_query` trên các khóa `fg_info_name`, `fg_info_parent`, `fg_info_key` và `fg_info_id`.
-
-### Tra cứu Thương hiệu theo ID Hệ thống cũ (`LEGACY_BRAND_ID` — `backend`)
-- Enum `ProductBrandIdType` được mở rộng thêm giá trị `LEGACY_BRAND_ID` tại `wp-content/plugins/custom-plugin/includes/graphql-product-brand-id-type.php`.
-- Cho phép pipeline đồng bộ (`fitgear-manage`) gọi thẳng `productBrand(id: "...", idType: LEGACY_BRAND_ID)` để kiểm tra tồn tại hoặc lấy chi tiết thương hiệu theo `fg_info_id` trong một truy vấn đơn thay vì phải duyệt connection `productBrands`.
-
+### Kiến trúc Plugin mở rộng WPGraphQL (`backend/wp-content/plugins/custom-plugin`)
+- **Chuẩn môi trường & Cấu trúc:** Yêu cầu **PHP >= 8.3** (`declare(strict_types=1)`, typed class constants), tự động nạp lớp theo chuẩn PSR-4 (`Fitgear\Cms\` → `src/`).
+   - `config/`: Lưu trữ tệp export cấu hình `acf-fields.json` và `cpt.json` (`tuki_item`).
+   - `src/Support/`: Chứa `InputSanitizer` (chuẩn hóa Radio nhị phân `"0"`/`"1"`, URL, chuỗi, mảng) và `TermGraphqlHelper` (fallback resolver `wp_termmeta`, bộ lọc `meta_query`, tra cứu `term_id` theo ID hệ thống cũ).
+   - `src/GraphQL/ProductBrand/`: Hoàn thiện đầy đủ 3 phần mở rộng cho `product_brand`:
+      1. `BrandMutationExtension`: Hỗ trợ `fitgearLegacyProductBrandMeta` (`info`, `google`) trong `createProductBrand` / `updateProductBrand` và fallback resolver trên `ProductBrand`.
+      2. `BrandWhereExtension`: Hỗ trợ lọc `productBrands(where: { fitgearLegacyProductBrandMeta })` (`search`, `name`, `nameLike`, `parent`, `slug`, `include`, `exclude`).
+      3. `BrandIdTypeExtension`: Bổ sung `ProductBrandIdType.LEGACY_BRAND_ID` để truy vấn đơn `productBrand(id: "...", idType: LEGACY_BRAND_ID)` theo `fg_info_id`.
 
 ### D. Chi tiết `frontend/` (`tieuquetuu/fitgear-app`)
 
