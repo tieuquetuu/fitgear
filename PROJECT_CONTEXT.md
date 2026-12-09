@@ -89,6 +89,12 @@ backend/
 
 *(Lưu ý hạ tầng: Các plugin bên thứ ba như WooCommerce, WPGraphQL, WooGraphQL, ACF, CPT UI chạy trực tiếp trong volume Linux nội bộ của container `fitgear-wp` để tối ưu tốc độ I/O trên Windows.)*
 
+### Đồng bộ Metadata Thương hiệu (`product_brand` — `backend`)
+- **Endpoint & Mutation:** `createProductBrand` và `updateProductBrand` hỗ trợ truyền trực tiếp nhóm ACF `fitgearLegacyProductBrandMeta` (`info` và `google`) trong một request duy nhất.
+- **Quy ước dữ liệu Radio nhị phân:** Toàn bộ trường radio trạng thái (`published`, `isSale`) thống nhất dùng chuỗi `"0"` (Ẩn / Không) và `"1"` (Hiện / Có) xuyên suốt từ pipeline đồng bộ tới WPGraphQL và ACF (`acf-fields.json`).
+- **Cơ chế lưu & đọc:** Dữ liệu được lưu theo từng sub-field key của `group_6b0b8a2609179` xuống `wp_termmeta`, kết hợp filter `graphql_resolve_field` làm tầng dự phòng đọc trực tiếp từ `term_meta` khi resolver mặc định của `wp-graphql-acf` trả về `null` trên `ProductBrand`.
+
+
 ### D. Chi tiết `frontend/` (`tieuquetuu/fitgear-app`)
 
 ```text
