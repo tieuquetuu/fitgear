@@ -79,8 +79,13 @@ backend/
     ├── plugins/
     │   └── custom-plugin/                    # Bind-mount vào /var/www/html/wp-content/plugins/custom-plugin
     │       └── custom-plugin.php             # Khai báo CPT, ACF hooks & mở rộng WPGraphQL
+    │       └── acf-fields.json               # Khai báo ACF Fields mở rộng WPGraphQL    
     └── uploads/                              # Bind-mount vào /var/www/html/wp-content/uploads
 ```
+
+### Quản lý Schema & Custom Fields (`backend`)
+- Toàn bộ cấu hình trường dữ liệu mở rộng (ACF Field Groups) được lưu trữ tập trung tại `backend/wp-content/plugins/custom-plugin/acf-fields.json` và expose qua WPGraphQL (ví dụ: nhóm `Fitgear Legacy Product Brand Meta` với field `thongTin`).
+- Mọi thay đổi về cấu trúc meta field phục vụ đồng bộ dữ liệu từ `fitgear-manage` (modules `products`, `productBrands`, `productCategories`, `newCategories`, `news`) phải được export cập nhật vào `acf-fields.json` và commit đồng thời ở cả submodule `backend` lẫn repo gốc `fitgear`.
 
 *(Lưu ý hạ tầng: Các plugin bên thứ ba như WooCommerce, WPGraphQL, WooGraphQL, ACF, CPT UI chạy trực tiếp trong volume Linux nội bộ của container `fitgear-wp` để tối ưu tốc độ I/O trên Windows.)*
 
