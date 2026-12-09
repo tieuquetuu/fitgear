@@ -98,6 +98,10 @@ backend/
 - Query `productBrands(where: { fitgearLegacyProductBrandMeta: ... })` được xử lý tại `wp-content/plugins/custom-plugin/includes/graphql-product-brand-where.php` thông qua filter `graphql_term_object_connection_query_args`.
 - Toàn bộ tham số lọc (`search`, `name`, `nameLike`, `parent`, `slug`, `include`, `exclude`) được ánh xạ trực tiếp sang `WP_Term_Query` `meta_query` trên các khóa `fg_info_name`, `fg_info_parent`, `fg_info_key` và `fg_info_id`.
 
+### Tra cứu Thương hiệu theo ID Hệ thống cũ (`LEGACY_BRAND_ID` — `backend`)
+- Enum `ProductBrandIdType` được mở rộng thêm giá trị `LEGACY_BRAND_ID` tại `wp-content/plugins/custom-plugin/includes/graphql-product-brand-id-type.php`.
+- Cho phép pipeline đồng bộ (`fitgear-manage`) gọi thẳng `productBrand(id: "...", idType: LEGACY_BRAND_ID)` để kiểm tra tồn tại hoặc lấy chi tiết thương hiệu theo `fg_info_id` trong một truy vấn đơn thay vì phải duyệt connection `productBrands`.
+
 
 ### D. Chi tiết `frontend/` (`tieuquetuu/fitgear-app`)
 
