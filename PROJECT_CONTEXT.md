@@ -86,19 +86,24 @@ backend/wp-content/plugins/custom-plugin/
   │   ├── acf-fields.json                 # Export 4 nhóm trường ACF
   │   └── cpt.json                        # Export Custom Post Type tuki_item
   ├── src/
-  │   ├── Plugin.php                      # Điều phối đăng ký toàn bộ extension
+  │   ├── Plugin.php                      # Điều phối đăng ký toàn bộ module mở rộng
   │   ├── Support/
-  │   │   ├── InputSanitizer.php          # Chuẩn hóa & validate input GraphQL
-  │   │   └── TermGraphqlHelper.php       # Fallback resolver, meta_query & tra cứu Legacy ID
+  │   │   ├── InputSanitizer.php          # Chuẩn hóa & validate dữ liệu đầu vào GraphQL
+  │   │   ├── TermGraphqlHelper.php       # Fallback resolver wp_termmeta, meta_query & tra cứu Legacy ID (Taxonomy)
+  │   │   └── PostGraphqlHelper.php       # Fallback resolver wp_postmeta, meta_query & tra cứu/kiểm tra trùng Unique Meta (CPT)
   │   └── GraphQL/
   │       ├── ProductBrand/
   │       │   ├── BrandMutationExtension.php
   │       │   ├── BrandWhereExtension.php
   │       │   └── BrandIdTypeExtension.php
-  │       └── ProductCategory/
-  │           ├── CategoryMutationExtension.php
-  │           ├── CategoryWhereExtension.php
-  │           └── CategoryIdTypeExtension.php
+  │       ├── ProductCategory/
+  │       │   ├── CategoryMutationExtension.php
+  │       │   ├── CategoryWhereExtension.php
+  │       │   └── CategoryIdTypeExtension.php
+  │       └── TukiItem/
+  │           ├── TukiItemMutationExtension.php
+  │           ├── TukiItemWhereExtension.php
+  │           └── TukiItemIdTypeExtension.php
   └── index.php
 ```
 
