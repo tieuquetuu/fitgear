@@ -2,16 +2,16 @@
 
 Repository gốc điều phối hạ tầng Docker và kết nối 3 thành phần của hệ thống **FitgearShop**:
 
-1. **`backend/` (`fitgear-cms`):** WordPress (`latest`) + WooCommerce + WPGraphQL + WooGraphQL + ACF + CPT UI.
-2. **`server/` (`fitgear-manage`):** Công cụ CLI & Server (Node.js / Express / Socket.IO) đồng bộ dữ liệu từ `fitgearshop.vn` sang WordPress.
-3. **`frontend/` (`fitgear-app`):** Website thương mại điện tử viết bằng Next.js.
+1. **`backend/` (`fitgear-cms`):** WordPress (`latest`) + WooCommerce + WPGraphQL + WooGraphQL + ACF + CPT UI + Fitgear Custom Plugin (PHP `>= 8.3`).
+2. **`server/` (`fitgear-manage`):** Công cụ CLI & Server (Node.js / Express / Socket.IO) đồng bộ dữ liệu từ `fitgearshop.vn` và kho Tuki sang WordPress.
+3. **`frontend/` (`fitgear-app`):** Website thương mại điện tử và dashboard quản lý đồng bộ viết bằng Next.js (App Router, TypeScript).
 
 ---
 
 ## 1. Clone dự án (kèm toàn bộ Submodules)
 
 ```bash
-git clone --recurse-submodules [https://github.com/tieuquetuu/fitgear.git](https://github.com/tieuquetuu/fitgear.git)
+git clone --recurse-submodules https://github.com/tieuquetuu/fitgear.git
 cd fitgear
 ```
 
@@ -37,9 +37,9 @@ git submodule update --init --recursive
    ```
    Đảm bảo 3 biến domain trong `.env` khớp với file `hosts`:
    ```env
-   FRONTEND_URL=[http://fitgearshop.local](http://fitgearshop.local)
-   CMS_URL=[http://fitgearshopcms.local](http://fitgearshopcms.local)
-   API_URL=[http://api.fitgearshop.local](http://api.fitgearshop.local)
+   FRONTEND_URL=http://fitgearshop.local
+   CMS_URL=http://fitgearshopcms.local
+   API_URL=http://api.fitgearshop.local
    ```
 
 ---
@@ -69,8 +69,34 @@ Truy cập Nginx Proxy Manager (`http://localhost:81`) và tạo 3 Proxy Host (�
 
 ---
 
-## 5. Cập nhật code mới nhất từ các repo con
+## 5. Thiết lập nhanh Backend CMS (`fitgear-cms`)
 
+Sau khi container `fitgear-wp` khởi chạy lần đầu:
+1. Cài đặt và kích hoạt các plugin: **WooCommerce**, **Advanced Custom Fields (ACF)**, **Custom Post Type UI**, **WPGraphQL**, **WPGraphQL for ACF**, **WPGraphQL WooCommerce** và **Fitgear Custom Plugin** (`custom-plugin`).
+2. Import `backend/wp-content/plugins/custom-plugin/config/cpt.json` vào **CPT UI → Tools → Import Post Types**.
+3. Import `backend/wp-content/plugins/custom-plugin/config/acf-fields.json` vào **ACF → Tools → Import Field Groups** (gồm 5 field group cho `category`, `product`, `product_brand`, `product_cat` và `tuki_item`).
+4. Vào **GraphQL → Settings** và nhấn **Save Changes** để làm mới GraphQL Schema (chi tiết xem tại `backend/README.md`).
+
+---
+
+## 6. Cập nhật code & Submodules
+
+### Kéo code mới nhất từ các repo con
 ```bash
 git submodule update --remote --merge
+```
+
+### Đẩy thay đổi từ repo con lên repo gốc
+```bash
+# 1. Commit & push bên trong submodule (ví dụ: backend)
+cd backend
+git add -A
+git commit -m "feat(graphql-category): update category GraphQL extensions and docs"
+git push
+
+# 2. Cập nhật tham chiếu submodule và tài liệu tại repo gốc
+cd ..
+git add backend PROJECT_CONTEXT.md README.md
+git commit -m "chore(cms): update backend submodule pointer and project docs"
+git push
 ```
