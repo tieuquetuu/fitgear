@@ -37,6 +37,9 @@ services:
         define('WP_MEMORY_LIMIT', '1024M');
         define('WP_MAX_MEMORY_LIMIT', '2048M');
         define('GRAPHQL_JWT_AUTH_SECRET_KEY', '${SYNC_SECRET_TOKEN}');
+        if (!defined('GRAPHQL_JWT_AUTH_SECRET_KEY') && getenv('GRAPHQL_JWT_AUTH_SECRET_KEY')) {
+          define('GRAPHQL_JWT_AUTH_SECRET_KEY', getenv('GRAPHQL_JWT_AUTH_SECRET_KEY'));
+        }
     volumes:
       - fitgear_wp_data:/var/www/html
       - ./docker/wordpress/uploads.ini:/usr/local/etc/php/conf.d/uploads.ini:ro
