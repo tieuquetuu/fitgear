@@ -56,7 +56,7 @@ server/
     ├── services/
     │   ├── legacy-http.js                # Quản lý session cookie & gọi API POST phân trang từ web cũ
     │   ├── wp-graphql.js                 # Xác thực JWT/App Password, gọi WPGraphQL & lookup taxonomy
-    │   └── media-sync.js                 # Tải ảnh nội dung từ web cũ -> upload lên WP Media Library (/wp/v2/media)
+    │   └── media-sync.js                 # Tải ảnh nội dung/danh mục từ web cũ -> upload lên WP Media Library (/wp/v2/media)
     └── modules/                          # 5 module đồng bộ độc lập theo từng bước (steps)
         ├── productCategories/            # 1. Danh mục sản phẩm (01-fetch-legacy -> 02-fetch-wp -> 03-diff -> 04-push-wp)
         ├── productBrands/                # 2. Thương hiệu sản phẩm (01-fetch-legacy -> 02-fetch-wp -> 03-diff -> 04-push-wp)
@@ -71,6 +71,14 @@ server/
         │       ├── 04-diff.js
         │       └── 05-push-wp.js
         ├── newCategories/                # 4. Danh mục tin tức (01-fetch-legacy -> 02-fetch-wp -> 03-diff -> 04-push-wp)
+        │   ├── index.js
+        │   ├── new-category-client.js
+        │   ├── new-category-mapper.js
+        │   └── steps/
+        │       ├── 01-fetch-legacy.js
+        │       ├── 02-fetch-wp.js
+        │       ├── 03-diff.js
+        │       └── 04-push-wp.js
         └── news/                         # 5. Bài viết / tin tức (01-fetch-legacy -> 02-fetch-wp -> 03-diff -> 04-push-wp)
 ```
 
@@ -208,11 +216,14 @@ frontend/
   * Tải song song biến thể `sizes`, `colors`, `files` có cache checkpoint (`variations-checkpoint.json`).
   * Chiến lược truy vấn WP tối ưu (`single-legacy-id`, `batch-where-legacy-ids`, `full-pagination`), ánh xạ tự động `categories: [Int]` & `brands: [Int]`, parse bảng thông số HTML thành `attributes`, lọc giá khuyến mãi không hợp lệ và fallback ảnh nhiều tầng.
   * Đối chiếu thông minh (`04-diff.js`) phát hiện thay đổi giá/kho/taxonomy/meta trong khi bảo vệ mô tả biên tập trên WP Admin (chỉ ghi đè khi dùng `--force`), chống tạo trùng trước khi `createProduct` và hỗ trợ resume qua `push-checkpoint.json`.
+* [x] Hoàn thiện & kiểm thử thành công module đồng bộ **`newCategories`** (Danh mục tin tức) trong `server/` (`fitgear-manage`) với pipeline 4 bước (`01-fetch-legacy` -> `02-fetch-wp` -> `03-diff` -> `04-push-wp`):
+  * Lấy dữ liệu từ `/category/getNewsTypeRoot` qua `POST`, ánh xạ đầy đủ 20 trường có tiền tố `_` (`_name`, `_key`, `_old_key`, `_old_key_root`, `_type`, `_parent`, `_ordering`, `_published`, `_is_sale`, `_home`, `_image`, `_banner`, `_link`, `_icon`, `_icon2`, `_ads`, `_google_*`).
+  * Sắp xếp topo cha – con, tra cứu `parentDatabaseId` qua `idType: LEGACY_NEW_CATEGORY_ID`, upload ảnh từ `/files/category/` lên WP Media Library trong khi giữ nguyên giá trị gốc trong `fitgearLegacyNewCategoryMeta`, hỗ trợ đầy đủ `--force`, `--id`, `--limit`, `--debug-payload` và xuất `checkpoints/newCategories-checkpoint.json`.
 
 ### Đang triển khai / Cần làm tiếp
 
-* [ ] **Chạy đồng bộ thực tế toàn bộ dữ liệu `products` từ web cũ (`fitgearshop.vn`) sang WordPress CMS** (`node index.js products`).
-* [ ] **Kiểm thử đồng bộ thực tế các module tin tức (`newCategories`, `news`):** Chạy pipeline đồng bộ từ web cũ (`fitgearshop.vn`) sang WordPress qua WPGraphQL và xác minh dữ liệu ACF/term_meta/post_meta.
+* [ ] **Hoàn thiện & kiểm thử đồng bộ module `news` (Tin tức / bài viết):** Xây dựng pipeline 4 bước (`01-fetch-legacy` -> `02-fetch-wp` -> `03-diff` -> `04-push-wp`), ánh xạ chuyên mục từ `checkpoints/newCategories-checkpoint.json`, đồng bộ ảnh nội dung qua `media-sync.js` và đẩy sang WordPress qua `createPost`/`updatePost` (`fitgearLegacyNewMeta`).
+* [ ] **Chạy đồng bộ thực tế toàn bộ dữ liệu `products` và `news` từ web cũ (`fitgearshop.vn`) sang WordPress CMS** (`node index.js all`).
 * [ ] **Tạo `Dockerfile` & bọc Express.js + Socket.IO cho `server` (`fitgear-manage`):** Mở API điều khiển sync (`POST /api/sync/:module`) và stream log tiến độ real-time qua Socket.IO.
 * [ ] **Khởi tạo source Next.js & `Dockerfile` cho `frontend` (`fitgear-app`):** Dựng Next.js App Router, cấu hình `next.config.mjs`, GraphQL client và Socket.IO client.
 
