@@ -61,6 +61,15 @@ server/
         ├── productCategories/            # 1. Danh mục sản phẩm (01-fetch-legacy -> 02-fetch-wp -> 03-diff -> 04-push-wp)
         ├── productBrands/                # 2. Thương hiệu sản phẩm (01-fetch-legacy -> 02-fetch-wp -> 03-diff -> 04-push-wp)
         ├── products/                     # 3. Sản phẩm & biến thể (01-fetch-legacy -> 02-enrich-variations -> 03-fetch-wp -> 04-diff -> 05-push-wp)
+        │   ├── index.js
+        │   ├── product-client.js
+        │   ├── product-mapper.js
+        │   └── steps/
+        │       ├── 01-fetch-legacy.js
+        │       ├── 02-enrich-variations.js
+        │       ├── 03-fetch-wp.js
+        │       ├── 04-diff.js
+        │       └── 05-push-wp.js
         ├── newCategories/                # 4. Danh mục tin tức (01-fetch-legacy -> 02-fetch-wp -> 03-diff -> 04-push-wp)
         └── news/                         # 5. Bài viết / tin tức (01-fetch-legacy -> 02-fetch-wp -> 03-diff -> 04-push-wp)
 ```
@@ -195,10 +204,14 @@ frontend/
 * [x] Cấu hình bind-mount riêng cho `custom-theme` và `custom-plugin` trong `backend/` và `docker-compose.yml` để tách biệt mã nguồn tùy chỉnh khỏi plugin bên thứ ba.
 * [x] Hoàn thiện toàn bộ **6 module mở rộng WPGraphQL & ACF** trong `backend/wp-content/plugins/custom-plugin` (`Category`, `Post`, `Product` kèm input `brands: [Int]`, `ProductBrand` kèm `ProductBrandImageInput`, `ProductCategory` kèm `ProductCategoryImageInput`, `TukiItem`) kèm `config/acf-fields.json` và `config/cpt.json`; đã kiểm thử thành công toàn bộ test case trên CMS.
 * [x] Kiểm thử và đồng bộ thành công 2 module taxonomy nền tảng: **`productBrands`** (105 thương hiệu) và toàn bộ cây phân cấp **`productCategories`** (`/files/category/`) từ `fitgearshop.vn` sang `fitgear-cms`.
+* [x] Hoàn thiện & kiểm thử thành công module đồng bộ **`products`** trong `server/` (`fitgear-manage`) với pipeline 5 bước (`01-fetch-legacy` -> `02-enrich-variations` -> `03-fetch-wp` -> `04-diff` -> `05-push-wp`):
+  * Tải song song biến thể `sizes`, `colors`, `files` có cache checkpoint (`variations-checkpoint.json`).
+  * Chiến lược truy vấn WP tối ưu (`single-legacy-id`, `batch-where-legacy-ids`, `full-pagination`), ánh xạ tự động `categories: [Int]` & `brands: [Int]`, parse bảng thông số HTML thành `attributes`, lọc giá khuyến mãi không hợp lệ và fallback ảnh nhiều tầng.
+  * Đối chiếu thông minh (`04-diff.js`) phát hiện thay đổi giá/kho/taxonomy/meta trong khi bảo vệ mô tả biên tập trên WP Admin (chỉ ghi đè khi dùng `--force`), chống tạo trùng trước khi `createProduct` và hỗ trợ resume qua `push-checkpoint.json`.
 
 ### Đang triển khai / Cần làm tiếp
 
-* [ ] **Phát triển & kiểm thử module đồng bộ `products` trong `server/` (`fitgear-manage`):** Hoàn thiện pipeline 5 bước (`01-fetch-legacy` -> `02-enrich-variations` -> `03-fetch-wp` -> `04-diff` -> `05-push-wp`), tích hợp truyền `brands: [Int]` và danh mục `product_cat` đã đồng bộ từ CMS.
+* [ ] **Chạy đồng bộ thực tế toàn bộ dữ liệu `products` từ web cũ (`fitgearshop.vn`) sang WordPress CMS** (`node index.js products`).
 * [ ] **Kiểm thử đồng bộ thực tế các module tin tức (`newCategories`, `news`):** Chạy pipeline đồng bộ từ web cũ (`fitgearshop.vn`) sang WordPress qua WPGraphQL và xác minh dữ liệu ACF/term_meta/post_meta.
 * [ ] **Tạo `Dockerfile` & bọc Express.js + Socket.IO cho `server` (`fitgear-manage`):** Mở API điều khiển sync (`POST /api/sync/:module`) và stream log tiến độ real-time qua Socket.IO.
 * [ ] **Khởi tạo source Next.js & `Dockerfile` cho `frontend` (`fitgear-app`):** Dựng Next.js App Router, cấu hình `next.config.mjs`, GraphQL client và Socket.IO client.
