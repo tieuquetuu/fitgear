@@ -80,7 +80,22 @@ Sau khi container `fitgear-wp` khởi chạy lần đầu:
 
 ---
 
-## 6. Cập nhật code & Submodules
+## 6. Đồng bộ dữ liệu (`fitgear-manage`)
+
+Thứ tự đồng bộ 5 module từ `fitgearshop.vn` sang `fitgearshopcms.local`:
+`productCategories` → `productBrands` → `products` → `newCategories` → `news`.
+
+```bash
+cd server
+node index.js all --dry-run
+node index.js all
+```
+
+*(Chi tiết toàn bộ tham số CLI và quy tắc mapping xem tại `server/README.md`.)*
+
+---
+
+## 7. Cập nhật code & Submodules
 
 ### Kéo code mới nhất từ các repo con
 ```bash
@@ -89,13 +104,18 @@ git submodule update --remote --merge
 
 ### Đẩy thay đổi từ repo con lên repo gốc
 ```bash
-# 1. Commit & push bên trong submodule (ví dụ: backend hoặc server)
+# 1. Commit & push bên trong từng submodule (backend / server)
 cd backend
 git add -A
-git commit -m "feat(graphql-brand): support ProductBrandImageInput and thumbnail sideloading"
+git commit -m "feat(graphql-post): support PostImageInput for featured image sync"
 git push
 
-# 2. Cập nhật tham chiếu submodule và tài liệu tại repo gốc
+cd ../server
+git add -A
+git commit -m "feat(news): sync post featured image via PostImageInput"
+git push
+
+# 2. Cập nhật tham chiếu submodules và tài liệu tại repo gốc
 cd ..
 git add backend server PROJECT_CONTEXT.md README.md
 git commit -m "chore(sync): update submodules and project documentation"
