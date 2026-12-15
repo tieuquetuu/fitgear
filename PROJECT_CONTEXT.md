@@ -6,11 +6,11 @@ Tài liệu này đóng vai trò là "bộ nhớ trung tâm" lưu trữ kiến t
 
 Hệ thống vận hành theo mô hình **Headless E-Commerce** kết hợp **Sync Engine**, toàn bộ container giao tiếp nội bộ và qua Nginx Proxy Manager trên mạng dùng chung **`npm_proxy_network`**.
 
-| Thành phần | Repo / Thư mục | Container Name | Domain Local | Công nghệ cốt lõi | Vai trò chính |
-| :--- | :--- | :--- | :--- | :--- | :--- |
-| **Backend (CMS)** | `fitgear-cms` (`backend/`) | `fitgear-wp` & `fitgear-db` | `http://fitgearshopcms.local` (alias nội bộ: `fitgearshopcms.local`) | WordPress (`latest`), MariaDB 10.11, WooCommerce, WPGraphQL, WooGraphQL, ACF, CPT UI, Fitgear Custom Plugin | Lưu trữ sản phẩm, biến thể, thương hiệu, danh mục, tin tức, tồn kho Tuki và cung cấp GraphQL API. |
-| **Server (Sync/API)** | `fitgear-manage` (`server/`) | `fitgear-manage` | `http://api.fitgearshop.local` | Node.js `>= 26.0.0`, Express.js, Socket.IO, GraphQL Client | Đồng bộ dữ liệu từ web cũ (`fitgearshop.vn`) và kho Tuki sang WordPress theo pipeline; phát tiến độ real-time. |
-| **Frontend (Web)** | `fitgear-app` (`frontend/`) | `fitgear-app` | `http://fitgearshop.local` | Next.js (App Router, TypeScript, Tailwind CSS), Socket.IO Client | Giao diện người dùng cuối & dashboard theo dõi đồng bộ, lấy dữ liệu qua WPGraphQL/WooGraphQL. |
+| Thành phần | Repo / Thư mục | Container Name | Domain Local | Công nghệ cốt lõi | Vai trò chính | 
+| ----- | ----- | ----- | ----- | ----- | ----- | 
+| **Backend (CMS)** | `fitgear-cms` (`backend/`) | `fitgear-wp` & `fitgear-db` | `http://fitgearshopcms.local` (alias nội bộ: `fitgearshopcms.local`) | WordPress (`latest`), MariaDB 10.11, WooCommerce, WPGraphQL, WooGraphQL, ACF, CPT UI, Fitgear Custom Plugin | Lưu trữ sản phẩm, biến thể, thương hiệu, danh mục, tin tức, tồn kho Tuki và cung cấp GraphQL API. | 
+| **Server (Sync/API)** | `fitgear-manage` (`server/`) | `fitgear-manage` | `http://api.fitgearshop.local` | Node.js `>= 26.0.0`, Express.js, Socket.IO, GraphQL Client | Đồng bộ dữ liệu từ web cũ (`fitgearshop.vn`) và kho Tuki sang WordPress theo pipeline; phát tiến độ real-time. | 
+| **Frontend (Web)** | `fitgear-app` (`frontend/`) | `fitgear-app` | `http://fitgearshop.local` | Next.js (App Router, TypeScript, Tailwind CSS), Socket.IO Client | Giao diện người dùng cuối & dashboard theo dõi đồng bộ, lấy dữ liệu qua WPGraphQL/WooGraphQL. | 
 
 ## 2. Cấu trúc Thư mục Thực tế
 
@@ -45,11 +45,28 @@ server/
 ├── .env.example
 ├── .gitignore
 ├── README.md
+├── cache/                                # Session cookie web cũ (legacy-session-cookies.json)
+├── checkpoints/                          # Bảng ánh xạ ID & cache dùng chung giữa các module (ignored by Git)
+│   ├── productCategories-checkpoint.json
+│   ├── productBrands-checkpoint.json
+│   ├── products-checkpoint.json
+│   ├── newCategories-checkpoint.json
+│   ├── news-checkpoint.json
+│   ├── tukiItems-checkpoint.json
+│   └── media-checkpoint.json
+├── data/                                 # Dữ liệu JSON trung gian & checkpoint chi tiết theo từng module (ignored by Git)
+│   ├── products/                         # legacy-products.json, legacy-products-enriched.json, wp-products.json, products-diff.json, variations-checkpoint.json, push-checkpoint.json
+│   ├── productCategories/
+│   ├── productBrands/
+│   ├── newCategories/                    # legacy-newCategories.json, wp-newCategories.json, newCategories-diff.json, push-checkpoint.json
+│   ├── news/                             # legacy-news.json, wp-news.json, news-diff.json, push-checkpoint.json
+│   └── tukiItems/                        # sheet-tukiItems.json, transformed-tukiItems.json, wp-tukiItems.json, tukiItems-diff.json, push-checkpoint.json
+├── logs/                                 # Log chi tiết có màu theo từng module & logs/errors.log chung
 └── src/
     ├── config/
     │   └── env.js                        # Nạp .env, alias module & đường dẫn cache/checkpoints/data/logs
     ├── core/
-    │   ├── cli.js                        # Parse tham số CLI (--step, --dry-run, --mode, --id, --limit, --force, --reset...)
+    │   ├── cli.js                        # Parse tham số CLI (--step, --dry-run, --mode, --id, --limit, --concurrency, --force, --reset, --reset-variations, --reset-push, --debug-payload, --skip-meta)
     │   ├── logger.js                     # Ghi log màu có đo thời gian thực thi & lưu file vào logs/<module>/ + logs/errors.log
     │   ├── retry.js                      # Cơ chế thử lại tự động (exponential backoff)
     │   └── transform.js                  # Chuẩn hóa HTML, slug, số, formatDuration & ghi JSON atomic
