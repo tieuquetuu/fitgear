@@ -35,7 +35,7 @@ fitgear/                              # Root repo: tieuquetuu/fitgear (SHA-256)
 
 ### B. Chi tiết `server/` (`tieuquetuu/fitgear-manage`)
 
-Kiến trúc **Modular Pipeline** thực thi ETL (Extract - Transform - Load) từ `fitgearshop.vn` sang WordPress trên runtime **Node.js `>= 26.0.0`**:
+Kiến trúc **Modular Pipeline** thực thi ETL (Extract - Transform - Load) từ `fitgearshop.vn` và Google Sheets/Excel kho Tuki sang WordPress trên runtime **Node.js `>= 26.0.0`**:
 
 ```text
 server/
@@ -57,9 +57,25 @@ server/
     │   ├── legacy-http.js                # Quản lý session cookie & gọi API POST phân trang từ web cũ
     │   ├── wp-graphql.js                 # Xác thực JWT/App Password, gọi WPGraphQL & lookup taxonomy
     │   └── media-sync.js                 # Tải ảnh nội dung/danh mục/ảnh đại diện bài viết từ web cũ -> upload lên WP Media Library (/wp/v2/media)
-    └── modules/                          # 5 module đồng bộ độc lập theo từng bước (steps)
+    └── modules/                          # 6 module đồng bộ độc lập theo từng bước (steps)
         ├── productCategories/            # 1. Danh mục sản phẩm (01-fetch-legacy -> 02-fetch-wp -> 03-diff -> 04-push-wp)
+        │   ├── index.js
+        │   ├── product-category-client.js
+        │   ├── product-category-mapper.js
+        │   └── steps/
+        │       ├── 01-fetch-legacy.js
+        │       ├── 02-fetch-wp.js
+        │       ├── 03-diff.js
+        │       └── 04-push-wp.js
         ├── productBrands/                # 2. Thương hiệu sản phẩm (01-fetch-legacy -> 02-fetch-wp -> 03-diff -> 04-push-wp)
+        │   ├── index.js
+        │   ├── product-brand-client.js
+        │   ├── product-brand-mapper.js
+        │   └── steps/
+        │       ├── 01-fetch-legacy.js
+        │       ├── 02-fetch-wp.js
+        │       ├── 03-diff.js
+        │       └── 04-push-wp.js
         ├── products/                     # 3. Sản phẩm & biến thể (01-fetch-legacy -> 02-enrich-variations -> 03-fetch-wp -> 04-diff -> 05-push-wp)
         │   ├── index.js
         │   ├── product-client.js
@@ -79,15 +95,25 @@ server/
         │       ├── 02-fetch-wp.js
         │       ├── 03-diff.js
         │       └── 04-push-wp.js
-        └── news/                         # 5. Bài viết / tin tức (01-fetch-legacy -> 02-fetch-wp -> 03-diff -> 04-push-wp)
+        ├── news/                         # 5. Bài viết / tin tức (01-fetch-legacy -> 02-fetch-wp -> 03-diff -> 04-push-wp)
+        │   ├── index.js
+        │   ├── news-client.js
+        │   ├── news-mapper.js
+        │   └── steps/
+        │       ├── 01-fetch-legacy.js
+        │       ├── 02-fetch-wp.js
+        │       ├── 03-diff.js
+        │       └── 04-push-wp.js
+        └── tukiItems/                    # 6. Dữ liệu kho Tuki (01-fetch-sheet -> 02-transform -> 03-fetch-wp -> 04-diff -> 05-push-wp)
             ├── index.js
-            ├── news-client.js
-            ├── news-mapper.js
+            ├── tuki-client.js
+            ├── tuki-mapper.js
             └── steps/
-                ├── 01-fetch-legacy.js
-                ├── 02-fetch-wp.js
-                ├── 03-diff.js
-                └── 04-push-wp.js
+                ├── 01-fetch-sheet.js
+                ├── 02-transform.js
+                ├── 03-fetch-wp.js
+                ├── 04-diff.js
+                └── 05-push-wp.js
 ```
 
 ### C. Chi tiết `backend/` (`tieuquetuu/fitgear-cms`)
@@ -95,16 +121,17 @@ server/
 Hệ thống quản trị nội dung và API GraphQL cho FitgearShop, vận hành trên WordPress, WooCommerce, Advanced Custom Fields (ACF), Custom Post Type UI (CPT UI) và WPGraphQL / WooGraphQL.
 
 #### Yêu cầu kỹ thuật
-- **PHP:** `>= 8.3` (`declare(strict_types=1)`, typed class constants, first-class callables)
-- **WordPress:** `>= 6.4`
-- **Plugins bắt buộc:**
-  - WooCommerce
-  - Advanced Custom Fields (ACF)
-  - Custom Post Type UI (CPT UI)
-  - WPGraphQL
-  - WPGraphQL for ACF
-  - WPGraphQL WooCommerce (WooGraphQL)
-  - Fitgear Custom Plugin (`custom-plugin`)
+
+* **PHP:** `>= 8.3` (`declare(strict_types=1)`, typed class constants, first-class callables)
+* **WordPress:** `>= 6.4`
+* **Plugins bắt buộc:**
+  * WooCommerce
+  * Advanced Custom Fields (ACF)
+  * Custom Post Type UI (CPT UI)
+  * WPGraphQL
+  * WPGraphQL for ACF
+  * WPGraphQL WooCommerce (WooGraphQL)
+  * Fitgear Custom Plugin (`custom-plugin`)
 
 #### Cấu trúc Theme & Plugin (`wp-content/`)
 
@@ -157,32 +184,33 @@ backend/
 ```
 
 #### Kiến trúc Backend CMS & Plugin mở rộng WPGraphQL (`backend/wp-content/plugins/custom-plugin`)
-- **Chuẩn kỹ thuật:** PHP `>= 8.3` (`declare(strict_types=1)`, typed class constants), tự động nạp lớp theo chuẩn PSR-4 (`Fitgear\Cms\` → `src/`).
-- **Cấu hình lưu trữ (`config/`):**
-  - `acf-fields.json`: Định nghĩa đầy đủ **6 nhóm trường ACF** gồm:
-    1. `Fitgear Legacy New Category Meta` (`group_6b1b20c0a0001` → `fitgearLegacyNewCategoryMeta`, taxonomy `category`)
-    2. `Fitgear Legacy New Meta` (`group_6b1c30a0b0001` → `fitgearLegacyNewMeta`, post type `post`)
-    3. `Fitgear Legacy Product Brand Meta` (`group_6b0b8a2609179` → `fitgearLegacyProductBrandMeta`, taxonomy `product_brand`)
-    4. `Fitgear Legacy Product Category Meta` (`group_6b0b930bd208e` → `fitgearLegacyProductCategoryMeta`, taxonomy `product_cat`)
-    5. `Fitgear Legacy Product Meta` (`group_6b0435c2d7e0a` → `fitgearLegacyProductMeta`, post type `product`)
-    6. `Fitgear Tuki Item Meta` (`group_6b10a1c0d1001` → `fitgearTukiItemMeta`, post type `tuki_item`)
-  - `cpt.json`: Định nghĩa Custom Post Type `tuki_item` (Mã hàng kho Tuki).
-- **Lớp tiện ích dùng chung (`src/Support/`):**
-  - `InputSanitizer`: Chuẩn hóa các trường Radio nhị phân về `"0"` / `"1"`, kiểm tra định dạng URL/mã màu Hex, làm sạch chuỗi văn bản/textarea/HTML (`wp_kses_post`) và mảng điều kiện lọc.
-  - `TermGraphqlHelper`: Cung cấp fallback resolver đọc trực tiếp từ `wp_termmeta`, xây dựng `meta_query` chuẩn và tra cứu `term_id` theo ID hệ thống cũ.
-  - `PostGraphqlHelper`: Cung cấp fallback resolver đọc trực tiếp từ `wp_postmeta`, xây dựng `meta_query` và tra cứu/kiểm tra tính duy nhất cho các meta key trên post type (`post`, `product`, `tuki_item`).
-- **6 Module GraphQL đã hoàn thiện (`src/GraphQL/`):**
+
+* **Chuẩn kỹ thuật:** PHP `>= 8.3` (`declare(strict_types=1)`, typed class constants), tự động nạp lớp theo chuẩn PSR-4 (`Fitgear\Cms\` -> `src/`).
+* **Cấu hình lưu trữ (`config/`):**
+  * `acf-fields.json`: Định nghĩa đầy đủ **6 nhóm trường ACF** gồm:
+    1. `Fitgear Legacy New Category Meta` (`group_6b1b20c0a0001` -> `fitgearLegacyNewCategoryMeta`, taxonomy `category`)
+    2. `Fitgear Legacy New Meta` (`group_6b1c30a0b0001` -> `fitgearLegacyNewMeta`, post type `post`)
+    3. `Fitgear Legacy Product Brand Meta` (`group_6b0b8a2609179` -> `fitgearLegacyProductBrandMeta`, taxonomy `product_brand`)
+    4. `Fitgear Legacy Product Category Meta` (`group_6b0b930bd208e` -> `fitgearLegacyProductCategoryMeta`, taxonomy `product_cat`)
+    5. `Fitgear Legacy Product Meta` (`group_6b0435c2d7e0a` -> `fitgearLegacyProductMeta`, post type `product`)
+    6. `Fitgear Tuki Item Meta` (`group_6b10a1c0d1001` -> `fitgearTukiItemMeta`, post type `tuki_item`)
+  * `cpt.json`: Định nghĩa Custom Post Type `tuki_item` (Mã hàng kho Tuki).
+* **Lớp tiện ích dùng chung (`src/Support/`):**
+  * `InputSanitizer`: Chuẩn hóa các trường Radio nhị phân về `"0"` / `"1"`, kiểm tra định dạng URL/mã màu Hex, làm sạch chuỗi văn bản/textarea/HTML (`wp_kses_post`) và mảng điều kiện lọc.
+  * `TermGraphqlHelper`: Cung cấp fallback resolver đọc trực tiếp từ `wp_termmeta`, xây dựng `meta_query` chuẩn và tra cứu `term_id` theo ID hệ thống cũ.
+  * `PostGraphqlHelper`: Cung cấp fallback resolver đọc trực tiếp từ `wp_postmeta`, xây dựng `meta_query` và tra cứu/kiểm tra tính duy nhất cho các meta key trên post type (`post`, `product`, `tuki_item`).
+* **6 Module GraphQL đã hoàn thiện (`src/GraphQL/`):**
   1. `Category/` (`NewCategoryIdTypeExtension`, `NewCategoryMutationExtension`, `NewCategoryWhereExtension`): Hỗ trợ `CategoryIdType.LEGACY_NEW_CATEGORY_ID` (`legacy_new_category_id`), mutation `createCategory`/`updateCategory` với `fitgearLegacyNewCategoryMeta` (kiểm tra duy nhất `fg_info_id`, đồng bộ `term_meta` + ACF, fallback hydration) và lọc `where.fitgearLegacyNewCategoryMeta` trên `RootQuery -> Category` và `Post -> Category`.
   2. `Post/` (`NewIdTypeExtension`, `NewMutationExtension`, `NewWhereExtension`):
-     - Hỗ trợ `PostIdType.LEGACY_NEW_ID` (`legacy_new_id`).
-     - Mở rộng `CreatePostInput` & `UpdatePostInput` với **`image: PostImageInput`** (`id`, `src`, `sourceUrl`, `altText`, `title`): hỗ trợ gán trực tiếp attachment `id` có sẵn, tự động sideload từ `src`/`sourceUrl` về Media Library (chống tải trùng qua `_fitgear_source_url`), cập nhật `_wp_attachment_image_alt` & `post_title`, hoặc truyền `id: 0` / `image: null` để gỡ Featured Image (`delete_post_thumbnail`).
-     - Hỗ trợ `fitgearLegacyNewMeta` (3 nhóm `info`, `description` gồm `title`, `categoryId`, `image`, `thumbnailSrc`, `description`, `content`, và `google`; kiểm tra duy nhất `fg_info_id`) và lọc `where.fitgearLegacyNewMeta` (`include`, `exclude`, `published`, `categoryId`, `userId`, `key`, cùng `search` tìm mờ đồng thời trên `fg_desc_title`, `fg_desc_description`, `fg_desc_content`).
+     * Hỗ trợ `PostIdType.LEGACY_NEW_ID` (`legacy_new_id`).
+     * Mở rộng `CreatePostInput` & `UpdatePostInput` với **`image: PostImageInput`** (`id`, `src`, `sourceUrl`, `altText`, `title`): hỗ trợ gán trực tiếp attachment `id` có sẵn, tự động sideload từ `src`/`sourceUrl` về Media Library (chống tải trùng qua `_fitgear_source_url`), cập nhật `_wp_attachment_image_alt` & `post_title`, hoặc truyền `id: 0` / `image: null` để gỡ Featured Image (`delete_post_thumbnail`).
+     * Hỗ trợ `fitgearLegacyNewMeta` (3 nhóm `info`, `description` gồm `title`, `categoryId`, `image`, `thumbnailSrc`, `description`, `content`, và `google`; kiểm tra duy nhất `fg_info_id`) và lọc `where.fitgearLegacyNewMeta` (`include`, `exclude`, `published`, `categoryId`, `userId`, `key`, cùng `search` tìm mờ đồng thời trên `fg_desc_title`, `fg_desc_description`, `fg_desc_content`).
   3. `ProductBrand/` (`BrandMutationExtension`, `BrandWhereExtension`, `BrandIdTypeExtension`): Hỗ trợ mutation `createProductBrand`/`updateProductBrand` với `fitgearLegacyProductBrandMeta` và `image: ProductBrandImageInput` (sideload ảnh từ `src`/`sourceUrl` về Media Library chống trùng lặp qua `_fitgear_source_url` và lưu `thumbnail_id`), fallback field `ProductBrand.image` (`MediaItem`, đăng ký ở priority `99` trên `graphql_ProductBrand_fields` để tránh xung đột `DUPLICATE_FIELD` với WooGraphQL), bộ lọc `where` và `ProductBrandIdType.LEGACY_BRAND_ID`.
   4. `ProductCategory/` (`CategoryMutationExtension`, `CategoryWhereExtension`, `CategoryIdTypeExtension`): Hỗ trợ mutation `createProductCategory`/`updateProductCategory` với `fitgearLegacyProductCategoryMeta` và `image: ProductCategoryImageInput` (sideload ảnh về Media Library và lưu `thumbnail_id`), fallback field `ProductCategory.image` (`MediaItem`, đăng ký ở priority `99` trên `graphql_ProductCategory_fields` để tránh xung đột `DUPLICATE_FIELD` với WooGraphQL), bộ lọc `where` (bao gồm `type`, `published`, `home`, `isSale`) và `ProductCategoryIdType.LEGACY_CATEGORY_ID`.
   5. `Product/` (`ProductMutationExtension`, `ProductWhereExtension`, `ProductIdTypeExtension`):
-     - Mở rộng `CreateProductInput` & `UpdateProductInput` với `fitgearLegacyProductMeta` (bao gồm repeater `sizes` và `colors` + nested `files`) và **`brands: [Int]`** (danh sách WordPress Term ID của taxonomy `product_brand`).
-     - Validate từng phần tử trong `brands` là số nguyên dương (`> 0`) và tồn tại trong `product_brand` qua `term_exists($brandId, 'product_brand')`; gán qua `wp_set_object_terms($postId, $brandIds, 'product_brand', false)` và xóa cache term sau khi lưu (`brands: []` gỡ toàn bộ thương hiệu, `null`/omitted giữ nguyên).
-     - Hỗ trợ bộ lọc `where` (bao gồm `tukiCode`) và `ProductIdType.LEGACY_PRODUCT_ID`.
+     * Mở rộng `CreateProductInput` & `UpdateProductInput` với `fitgearLegacyProductMeta` (bao gồm repeater `sizes` và `colors` + nested `files`) và **`brands: [Int]`** (danh sách WordPress Term ID của taxonomy `product_brand`).
+     * Validate từng phần tử trong `brands` là số nguyên dương (`> 0`) và tồn tại trong `product_brand` qua `term_exists($brandId, 'product_brand')`; gán qua `wp_set_object_terms($postId, $brandIds, 'product_brand', false)` và xóa cache term sau khi lưu (`brands: []` gỡ toàn bộ thương hiệu, `null`/omitted giữ nguyên).
+     * Hỗ trợ bộ lọc `where` (bao gồm `tukiCode`) và `ProductIdType.LEGACY_PRODUCT_ID`.
   6. `TukiItem/` (`TukiItemMutationExtension`, `TukiItemWhereExtension`, `TukiItemIdTypeExtension`): Hỗ trợ quản lý mã hàng kho Tuki, liên kết sản phẩm CMS và sàn TMĐT (`shopee1`, `tiktok`), lọc `where` và tra cứu `TukiItemIdType.MA_HANG`.
 
 ### D. Chi tiết `frontend/` (`tieuquetuu/fitgear-app`)
@@ -207,7 +235,7 @@ frontend/
    * Trong Docker network `npm_proxy_network`, container `fitgear-wp` được gán network alias `fitgearshopcms.local` để `fitgear-manage` và `fitgear-app` gọi trực tiếp `http://fitgearshopcms.local/graphql` nội bộ mà không cần đi vòng qua host Windows.
    * `GRAPHQL_JWT_AUTH_SECRET_KEY` trong `fitgear-wp` được đồng bộ từ `SYNC_SECRET_TOKEN` (bọc nháy đơn `'...'` trong `.env` gốc để bảo toàn ký tự đặc biệt).
 2. **Luồng Đồng bộ (`fitgear-manage` -> `fitgear-wp`):**
-   * Thực thi theo thứ tự phụ thuộc: `productCategories` -> `productBrands` -> `products` -> `newCategories` -> `news`.
+   * Thực thi theo thứ tự phụ thuộc: `productCategories` -> `productBrands` -> `products` -> `newCategories` -> `news` -> `tukiItems`.
    * Giao tiếp qua `http://fitgearshopcms.local/graphql` và REST Media `http://fitgearshopcms.local/wp-json/wp/v2/media`.
 3. **Luồng Hiển thị & Real-time (`fitgear-wp` & `fitgear-manage` <-> `fitgear-app`):**
    * Server-side (SSR/ISR) của `fitgear-app` gọi `WP_INTERNAL_GRAPHQL_URL=http://fitgearshopcms.local/graphql`.
@@ -217,7 +245,7 @@ frontend/
 
 ### Đã hoàn thành
 
-* [x] Thiết kế xong core sync engine trong `server` (`fitgear-manage`) trên **Node.js `>= 26.0.0`** với 5 modules (`productCategories`, `productBrands`, `products`, `newCategories`, `news`) theo quy trình `Fetch -> Diff -> Push`, hỗ trợ log màu, đo thời gian từng bản ghi và cờ `--force`.
+* [x] Thiết kế xong core sync engine trong `server` (`fitgear-manage`) trên **Node.js `>= 26.0.0`** với đầy đủ **6 modules** (`productCategories`, `productBrands`, `products`, `newCategories`, `news`, `tukiItems`) theo quy trình `Fetch -> Diff -> Push`, hỗ trợ log màu, đo thời gian từng bản ghi và cờ `--force`.
 * [x] Chuẩn hóa toàn bộ 4 repository sang thuật toán băm **SHA-256** và liên kết 3 submodules (`backend`, `frontend`, `server`) vào root repo `tieuquetuu/fitgear`.
 * [x] Hoàn thiện cấu hình hạ tầng gốc (`docker-compose.yml`, `docker/wordpress/uploads.ini`, `.env.example`, `.gitmodules`, `README.md`) với 3 domain local (`fitgearshop.local`, `api.fitgearshop.local`, `fitgearshopcms.local`) và `GRAPHQL_JWT_AUTH_SECRET_KEY`.
 * [x] Cấu hình bind-mount riêng cho `custom-theme` và `custom-plugin` trong `backend/` và `docker-compose.yml` để tách biệt mã nguồn tùy chỉnh khỏi plugin bên thứ ba.
@@ -230,13 +258,17 @@ frontend/
 * [x] Hoàn thiện & kiểm thử thành công module đồng bộ **`newCategories`** (Danh mục tin tức) trong `server/` (`fitgear-manage`) với pipeline 4 bước (`01-fetch-legacy` -> `02-fetch-wp` -> `03-diff` -> `04-push-wp`):
   * Lấy dữ liệu từ `/category/getNewsTypeRoot` qua `POST`, ánh xạ đầy đủ 20 trường có tiền tố `_` (`_name`, `_key`, `_old_key`, `_old_key_root`, `_type`, `_parent`, `_ordering`, `_published`, `_is_sale`, `_home`, `_image`, `_banner`, `_link`, `_icon`, `_icon2`, `_ads`, `_google_*`).
   * Sắp xếp topo cha – con, tra cứu `parentDatabaseId` qua `idType: LEGACY_NEW_CATEGORY_ID`, upload ảnh từ `/files/category/` lên WP Media Library trong khi giữ nguyên giá trị gốc trong `fitgearLegacyNewCategoryMeta`, hỗ trợ đầy đủ `--force`, `--id`, `--limit`, `--debug-payload` và xuất `checkpoints/newCategories-checkpoint.json`.
-* [x] Hoàn thiện module đồng bộ **`news`** (Tin tức / bài viết) trong `server/` (`fitgear-manage`) với pipeline 4 bước (`01-fetch-legacy` -> `02-fetch-wp` -> `03-diff` -> `04-push-wp`):
+* [x] Hoàn thiện & kiểm thử thành công module đồng bộ **`news`** (Tin tức / bài viết) trong `server/` (`fitgear-manage`) với pipeline 4 bước (`01-fetch-legacy` -> `02-fetch-wp` -> `03-diff` -> `04-push-wp`):
   * Lấy dữ liệu từ `/post/getNews`, ánh xạ chuyên mục từ `checkpoints/newCategories-checkpoint.json` (kèm fallback lookup WPGraphQL), tách từ khóa `_google_keywords` thành `tags`, chuẩn hóa ngày đăng `YYYY/MM/DD` và trạng thái `PUBLISH`/`PRIVATE`.
   * Đồng bộ ảnh nội dung (`/files/common/...`) và ảnh đại diện bài viết (`_thumbnail_src` / `/files/news/<_image>`) qua `media-sync.js` + `input.image` (`PostImageInput`), tuân thủ quy tắc chỉ gán ảnh đại diện khi tạo mới, khi bài trên WP chưa có `featuredImage`, hoặc khi chạy kèm `--force`; bảo vệ tiêu đề & nội dung biên tập trên WP Admin khi cập nhật thường.
+* [x] Hoàn thiện & kiểm thử thành công module đồng bộ **`tukiItems`** (Dữ liệu kho & kênh bán Tuki) trong `server/` (`fitgear-manage`) với pipeline 5 bước (`01-fetch-sheet` -> `02-transform` -> `03-fetch-wp` -> `04-diff` -> `05-push-wp`):
+  * Nạp dữ liệu từ Google Sheets (`TUKI_SHEET_ID`, sheet `TONGHOP` qua `TUKI_SHEET_NAME`) hoặc file bảng tính cục bộ (`TUKI_SHEET_FILE`), lưu dữ liệu thô ra `data/tukiItems/sheet-tukiItems.json`.
+  * Chuyển đổi cột dữ liệu thành 3 nhóm metadata (`info`, `shopee1`, `tiktok`) qua `tuki-mapper.js`, tự động gắn cờ hàng trưng bày `isDemoCode` cho các mã sản phẩm bắt đầu bằng `DM` hoặc `FG`.
+  * Đối chiếu từng trường trên WPGraphQL (`03-fetch-wp.js`, `04-diff.js`), bảo toàn giá trị `link` trên WordPress khi cập nhật thường (chỉ ghi đè khi chạy kèm `--force`) và lưu tiến độ resume qua `data/tukiItems/push-checkpoint.json` & `checkpoints/tukiItems-checkpoint.json`.
 
 ### Đang triển khai / Cần làm tiếp
 
-* [ ] **Kiểm thử & chạy đồng bộ thực tế toàn bộ dữ liệu `products`, `newCategories` và `news` từ web cũ (`fitgearshop.vn`) sang WordPress CMS** (`node index.js all`).
+* [ ] **Kiểm thử & chạy đồng bộ thực tế toàn bộ dữ liệu từ web cũ (`fitgearshop.vn`) và kho Tuki sang WordPress CMS** (`node index.js all`).
 * [ ] **Tạo `Dockerfile` & bọc Express.js + Socket.IO cho `server` (`fitgear-manage`):** Mở API điều khiển sync (`POST /api/sync/:module`) và stream log tiến độ real-time qua Socket.IO.
 * [ ] **Khởi tạo source Next.js & `Dockerfile` cho `frontend` (`fitgear-app`):** Dựng Next.js App Router, cấu hình `next.config.mjs`, GraphQL client và Socket.IO client.
 
